@@ -145,7 +145,7 @@ if [ -z "$EPHEMERAL" ]; then EPHEMERAL="${DEFAULT_EPHEMERAL:-0}"; fi
 
 # Constant VirtioFS tag. Set AFTER config/profile sourcing so no stale
 # SHARE_TAG line can override it. Every guest fstab uses the same tag:
-#   cell_share /mnt/workspace virtiofs defaults 0 0
+#   cell_share /mnt/workspace virtiofs defaults,nofail 0 0
 SHARE_TAG="cell_share"
 
 # Derive per-VM paths from VM_LABEL (terminal program by default).
