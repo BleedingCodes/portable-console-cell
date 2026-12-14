@@ -92,7 +92,7 @@ fi
 
 echo
 echo "Note: the VirtioFS tag is a constant (cell_share). No tag question is needed;"
-echo "every guest uses the same fstab line: cell_share /mnt/workspace virtiofs defaults 0 0"
+echo "every guest uses the same fstab line: cell_share /mnt/workspace virtiofs defaults,nofail 0 0"
 
 echo
 echo "--- ISO / installer (only used with --iso) ---"
@@ -123,7 +123,7 @@ CPUS=$(q "$CPUS")
 DISK_SIZE=$(q "$DISK_SIZE")
 
 # VirtioFS tag is a constant in start-vm.sh: cell_share.
-# Every guest fstab uses: cell_share /mnt/workspace virtiofs defaults 0 0
+# Every guest fstab uses: cell_share /mnt/workspace virtiofs defaults,nofail 0 0
 INSTALLER_CACHE_DIRNAME="installer"
 
 # --cli-install ISO layout (empty = auto-detect)
@@ -144,7 +144,7 @@ echo "Next steps:"
 echo "  1. ./install-deps.sh            # host tools (bsdtar avoids sudo ISO mount)"
 echo "  2. ./start-vm.sh --iso ./<iso>.iso --cli-install   # OR --gui-install"
 echo "  3. In the guest: enable serial console, then in /etc/fstab write exactly:"
-echo "       cell_share /mnt/workspace virtiofs defaults 0 0"
+echo "       cell_share /mnt/workspace virtiofs defaults,nofail 0 0"
 echo "     then: sudo mkdir -p /mnt/workspace && sudo mount -a"
 echo "  4. Daily: ./start-vm.sh         # or: ./start-vm.sh --profile <name>"
 echo
