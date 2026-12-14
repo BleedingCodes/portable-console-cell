@@ -1,0 +1,369 @@
+# Learner manual: understanding and maintaining this VM cell
+
+This manual teaches the fundamentals of the system in this folder. Read it once
+from top to bottom, then use it as a reference. No prior virtualization
+experience is assumed.
+
+The goal of the system is simple: **run an untrusted or experimental program in
+a small, disposable virtual machine on an external drive, with no background
+services on the host and only one folder shared with the guest.**
+
+---
+
+## 1. The mental model
+
+Think of the folder as a **cell**:
+
+- It is self-contained. Copy the folder to another drive and it still works.
+- It has one disk image (`*-guest.qcow2`) — the VM's hard drive.
+- It has one shared directory (`workspace/`) — the only bridge to the host.
+- It has one launcher (`start-vm.sh`) — the only thing that starts the VM.
+- It has one configuration file (`vm.conf`) — the only place settings live.
+- It has one console — either a terminal (serial) or a GTK window.
+
+There is **no management daemon**. When the launcher exits, nothing remains
+running except possibly a stale socket file, which the launcher cleans up on
+the next start.
+
+### Vocabulary
+
+| Term | Meaning here |
+|---|---|
+| Host | Your real computer, running the launcher. |
+| Guest | The Linux system inside the virtual machine. |
+| QEMU | The program that emulates/virtualizes the machine. |
+| KVM | Hardware acceleration; gives the VM near-native CPU speed. |
+| qcow2 | A virtual disk format that grows as you write to it (sparse). |
+| virtiofs | A fast way to share a host folder with the guest. |
+| Tag | The name the guest uses to mount the shared folder (`cell_share`). |
+| Serial console | Text input/output over a virtual serial port, shown in your terminal. |
+| GTK window | A host-side window showing the guest's VGA console. |
+| Snapshot | A saved state of the disk image you can revert to. |
+
+---
+
+## 2. Folder tour
+
+```
+portable-console-cell/
+├── start-vm.sh        the engine: starts virtiofsd and QEMU
+├── configure.sh       optional wizard that writes vm.conf
+├── vm.conf            your settings (plain text)
+├── install-deps.sh    checks/installs host tools
+├── profiles/          example settings for different purposes
+├── README.md          usage reference
+├── LEARNER.md         this manual
+├── TESTING.md         verification checklist
+├── workspace/         the ONLY host folder visible to the guest
+├── installer/         temporary extracted installer kernel/initrd
+└── .virtiofsd.sock    temporary socket for file sharing
+```
+
+Rule of thumb: **never edit `start-vm.sh` for everyday changes**. Edit `vm.conf`
+or copy a profile.
+
+---
+
+## 3. How settings are resolved
+
+The launcher reads settings in this order, with later ones winning:
+
+```
+defaults inside start-vm.sh
+        ↓
+vm.conf
+        ↓
+profiles/<name>.conf   (only when you pass --profile NAME)
+        ↓
+command-line flags
+```
+
+Example: `vm.conf` says `RAM="3G"`, but `--profile throwaway` says `RAM="2G"`,
+and you add `--gui`. The result is 2 GB RAM and a GTK window.
+
+Key settings:
+
+| Key | Meaning |
+|---|---|
+| `VM_LABEL` | Short name; derives the disk filename `<VM_LABEL>-guest.qcow2`. |
+| `RAM` | Guest memory, e.g. `3G`. |
+| `CPUS` | Virtual CPU count. |
+| `DISK_SIZE` | Size when a **new** disk is created. Does not resize an existing disk. |
+| `DEFAULT_DISPLAY_MODE` | `headless` or `gui`. |
+| `DEFAULT_OFFLINE` | `1` means no network by default. |
+| `DEFAULT_EPHEMERAL` | `1` means discard guest disk changes on exit. |
+| `ISO_KERNEL_PATH` / `ISO_INITRD_PATH` | Override installer paths for unusual ISOs. |
+| `ISO_APPEND` | Kernel parameters. The part after `---` is copied into the installed system. |
+
+The VirtioFS tag is deliberately **fixed at `cell_share`** inside `start-vm.sh`.
+It is not a setting. This is intentional: every guest uses the same fstab line,
+so cloning a VM never requires editing the guest.
+
+---
+
+## 4. First-time setup, step by step
+
+### Step A — prepare the host
+
+```bash
+sudo apt update
+sudo apt install -y qemu-system-x86 qemu-utils virtiofsd acl
+sudo usermod -aG kvm "$USER"
+```
+
+Log out and back in. Verify `/dev/kvm` is readable. Run:
+
+```bash
+./install-deps.sh
+```
+
+This checks for `qemu-system-x86_64`, `qemu-img`, `virtiofsd`, and `bsdtar`.
+On Debian/LMDE, `bsdtar` comes from `libarchive-tools`.
+
+### Step B — choose settings
+
+Either run `./configure.sh` and answer the questions, or edit `vm.conf`
+directly. For a first VM, the defaults are fine.
+
+### Step C — install the guest OS
+
+Download a Debian 13 netinst ISO into the folder, then:
+
+```bash
+./start-vm.sh --cli-install --iso ./debian-13-netinst.iso
+```
+
+What happens internally:
+
+1. A sparse 40 GB qcow2 file is created if absent.
+2. `virtiofsd` starts with a Unix socket in this folder.
+3. The script extracts the installer kernel and initrd from the ISO.
+4. QEMU boots that kernel with `console=ttyS0,115200 text`.
+5. Because `ISO_APPEND` contains `--- console=ttyS0,115200n8`, the installed
+   system will also get the serial setting in its GRUB configuration.
+
+Walk through the Debian installer. Do not install a desktop environment for a
+terminal-only VM. Leave the root password blank so your user gets `sudo`.
+
+### Step D — the critical handoff
+
+When the installer finishes, **do not reboot from inside the installer**.
+Quit QEMU:
+
+```
+Ctrl+A, then X
+```
+
+Then boot the installed system:
+
+```bash
+./start-vm.sh
+```
+
+If you leave `--iso` in the command, you boot the installer again.
+
+### Step E — guest setup
+
+Inside the guest:
+
+```bash
+sudo mkdir -p /mnt/workspace
+echo 'cell_share /mnt/workspace virtiofs defaults 0 0' | sudo tee -a /etc/fstab
+sudo mount -a
+```
+
+Verify with `mount | grep virtiofs`. Then install and configure your program,
+and take a baseline snapshot (Part 6 below).
+
+---
+
+## 5. Daily use loop
+
+1. Plug in the external drive.
+2. `cd` into the folder.
+3. `./start-vm.sh` for headless terminal access, or `--gui` for a window.
+4. Work inside `/mnt/workspace`.
+5. Quit with `Ctrl+A, X`.
+6. If something went wrong, revert to the baseline snapshot.
+
+Only one VM should run at a time. Each tool gets its own cloned folder.
+
+---
+
+## 6. Snapshots and recovery
+
+A snapshot is a saved state of the disk image.
+
+```bash
+# see existing snapshots
+qemu-img snapshot -l main-guest.qcow2
+
+# save a clean baseline (VM must be shut down)
+qemu-img snapshot -c clean-baseline main-guest.qcow2
+
+# revert to it
+qemu-img snapshot -a clean-baseline main-guest.qcow2
+```
+
+Important limits:
+
+- Take snapshots only while the VM is **off**.
+- Snapshots do **not** include `workspace/` — that lives on the host.
+- Do not use `--ephemeral` while managing snapshots.
+
+Recommended habit: snapshot right after a clean install and configuration,
+before doing real work. Name it `clean-baseline`.
+
+---
+
+## 7. Isolation features
+
+### `--offline`
+
+Removes the virtual network card. The guest cannot reach the internet or your
+LAN. Useful when the program does not need network access.
+
+### `--ephemeral`
+
+QEMU writes all guest disk changes to a temporary overlay that is discarded on
+exit. The pre-installed system and configuration remain; new packages, changes,
+and any malware vanish when you quit. Files in `workspace/` survive because
+they are on the host.
+
+### Combining them
+
+```bash
+./start-vm.sh --offline --ephemeral
+```
+
+This is the strictest mode for inspecting unfamiliar code.
+
+### What isolation does **not** do
+
+- It does not prevent the program from writing to the shared folder.
+- It does not stop outbound traffic when NAT is enabled.
+- It does not replace careful review of repository instruction files.
+- It is not a substitute for backups.
+
+---
+
+## 8. Security habits
+
+- Keep credentials on the host. Approve device-code logins in a host browser.
+- Never put SSH keys, password-manager data, or API keys in `workspace/`.
+- Treat any token inside the guest as limited and revocable.
+- Inspect repository instruction files before running a program on them.
+- Keep one VM per program so a problem in one cannot spread to another.
+- Use a lightweight config-rule file inside the guest to restrict dangerous
+  commands and network tools, if the program supports that.
+- Keep the private recovery repo free of secrets.
+
+---
+
+## 9. Maintaining the system
+
+### Routine checks (monthly or after updates)
+
+```bash
+./install-deps.sh --check
+bash -n start-vm.sh
+bash -n configure.sh
+for f in vm.conf profiles/*.conf; do bash -n "$f"; done
+qemu-img snapshot -l main-guest.qcow2
+df -h .                      # external drive free space
+```
+
+### After a host OS upgrade
+
+- Re-run `./install-deps.sh --check`.
+- Verify `/dev/kvm` access.
+- If the host moves `virtiofsd`, the launcher already checks common paths.
+
+### After a guest OS upgrade
+
+- Confirm the serial console still works.
+- Confirm `cell_share` still mounts (`mount | grep virtiofs`).
+- Take a new baseline snapshot.
+
+### When a profile changes
+
+Profiles can override `vm.conf`. If a VM behaves unexpectedly, check:
+
+```bash
+grep -nE 'RAM|CPUS|DISK_SIZE|DEFAULT_' vm.conf profiles/*.conf
+```
+
+### Backing up
+
+Copy the entire folder, including `vm.conf`, `profiles/`, scripts, docs, and
+the disk image, to your private repo or another drive. The folder is
+self-contained; there are no hidden host dependencies beyond installed QEMU
+tools.
+
+---
+
+## 10. Troubleshooting method
+
+Work from the outside in:
+
+1. **Host tools** — `./install-deps.sh --check`.
+2. **Config** — inspect `vm.conf` and any active profile.
+3. **Launch** — run `./start-vm.sh` and read the first log lines.
+4. **Installer** — if ISO extraction fails, use `bsdtar -tf your.iso | grep -iE 'vmlinuz|initrd'`.
+5. **Guest boot** — capture output: `./start-vm.sh 2>&1 | tee boot.log`.
+6. **Shared folder** — check `ls -l .virtiofsd.sock` while running and fstab inside guest.
+7. **Network** — `--offline` removes the NIC; NAT otherwise allows outbound only.
+8. **Recovery** — revert the baseline snapshot.
+
+Common symptoms:
+
+| Symptom | Likely cause |
+|---|---|
+| "tool missing" although installed | Binary in `/usr/libexec`; launcher now detects it |
+| `bsdtar` package not found | Use `libarchive-tools` on Debian/LMDE |
+| No kernel/initrd found | ISO layout differs; check with `bsdtar -tf` |
+| GRUB then silence after "Loading initial ramdisk" | Installed kernel lacks `console=ttyS0`; see README Part 2.1 |
+| Installer repeats after completion | You rebooted with `--iso` still attached |
+| Socket file left in folder | Interrupted shell; launcher removes stale sockets at startup |
+| `sudo` not working | User not in `sudo` group; use recovery mode as root |
+
+---
+
+## 11. Exercises
+
+1. Change `RAM` in `vm.conf` from `3G` to `4G`; boot once and observe.
+2. Clone the folder, rename it, switch `--profile throwaway`, and confirm the
+   disk filename changes to `throwaway-guest.qcow2`.
+3. Create a file in `workspace/` on the host and read it in the guest at
+   `/mnt/workspace`.
+4. Boot with `--offline` and confirm no network device exists in the guest.
+5. Boot with `--ephemeral`, create a file in the guest home, quit, restart, and
+   confirm the file is gone but a file in `workspace/` remains.
+6. Take a snapshot, make a change, revert, and verify the change disappeared.
+7. Break `ISO_KERNEL_PATH` deliberately on a test ISO, read the error, and fix
+   it using the paths printed by the launcher.
+8. Restore the whole folder from your private repo to a new drive and boot it.
+
+---
+
+## 12. Quick glossary
+
+- **Sparse file** — a file that reports a large size but only uses blocks you write.
+- **Passthrough** — the guest sees the host UID/GID for the shared folder.
+- **memfd** — shared memory used by virtiofsd; required for VirtioFS.
+- **NAT** — guest can initiate outbound connections; host cannot be reached from guest.
+- **Overlay/snapshot** — temporary copy-on-write layer for disk changes.
+- **Device-code login** — you approve a code in a browser on the host instead of entering a password in the guest.
+- **Baseline** — a known-good snapshot you can always return to.
+
+---
+
+## 13. Final principles
+
+1. Keep it small: no desktop, no daemon, no SSH.
+2. Keep it portable: everything relative to the folder.
+3. Keep it readable: plain-text config, documented flags.
+4. Keep it recoverable: baseline snapshots and a private copy of these files.
+5. Keep it isolated: one program per VM, one shared folder, credentials on host.
+
+When in doubt, read `start-vm.sh` — it is the actual definition of the system.
