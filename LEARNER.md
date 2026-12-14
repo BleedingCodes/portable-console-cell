@@ -168,12 +168,54 @@ Inside the guest:
 
 ```bash
 sudo mkdir -p /mnt/workspace
-echo 'cell_share /mnt/workspace virtiofs defaults 0 0' | sudo tee -a /etc/fstab
-sudo mount -a
+echo 'cell_share /mnt/workspace virtiofs defaults,nofail 0 0' | sudo tee -a /etc/fstab
+sudo mount -a && echo MOUNT_OK
 ```
 
 Verify with `mount | grep virtiofs`. Then install and configure your program,
 and take a baseline snapshot (Part 6 below).
+
+The tag must be exactly `cell_share` — underscore, not hyphen. `cell-share`
+will produce `virtio-fs: tag <cell-share> not found`. `nofail` means a bad mount
+warns instead of breaking `local-fs.target`, but the mount still will not work.
+If `mount -a` fails, fix it before rebooting.
+
+### When the fix itself fails: emergency mode
+
+If a wrong fstab line survives a reboot, systemd tries to mount it before
+`local-fs.target`. A missing tag makes `mnt-workspace.mount` fail and drops the
+guest into emergency mode. If you left the root password blank, `sulogin`
+reports `Cannot open access to console, the root account is locked`, so the
+normal recovery shell does not open. Pressing Enter only continues the boot and
+repeats the failure.
+
+Three ways to repair it, and what each one is doing:
+
+1. **Offline edit from the host** — with the VM shut down, `virt-customize`
+   opens the qcow2 and edits `/etc/fstab` directly. Nothing inside the guest
+   needs to run:
+   ```bash
+   sudo apt install libguestfs-tools
+   sudo virt-customize -a <VM_LABEL>-guest.qcow2 \
+     --edit '/etc/fstab:s/cell-share/cell_share/'
+   ```
+2. **GRUB `init=/bin/bash`** — this boots the kernel straight into a root shell
+   before systemd processes fstab. You remount `/` read/write, fix the line,
+   and reboot:
+   ```bash
+   mount -o remount,rw /
+   sed -i 's/cell-share/cell_share/' /etc/fstab
+   sync
+   reboot -f
+   ```
+   To get there: GRUB → press `e` → append `init=/bin/bash` to the `linux`
+   line → `Ctrl+X`.
+3. **One-boot mask** — `systemd.mask=mnt-workspace.mount` on the `linux` line
+   tells systemd to skip that mount unit once. The guest boots normally, you
+   log in as your user, fix fstab, then run `sudo mount -a`.
+
+In all three cases the real fix is the same: make the tag exactly `cell_share`.
+The methods differ only in how you reach `/etc/fstab` to change it.
 
 ---
 
@@ -311,9 +353,12 @@ Work from the outside in:
 3. **Launch** — run `./start-vm.sh` and read the first log lines.
 4. **Installer** — if ISO extraction fails, use `bsdtar -tf your.iso | grep -iE 'vmlinuz|initrd'`.
 5. **Guest boot** — capture output: `./start-vm.sh 2>&1 | tee boot.log`.
-6. **Shared folder** — check `ls -l .virtiofsd.sock` while running and fstab inside guest.
+6. **Shared folder** — check `ls -l .virtiofsd.sock` while running and the fstab
+   line inside the guest. It must be exactly `cell_share` with `nofail`; verify
+   with `sudo mount -a && echo MOUNT_OK`.
 7. **Network** — `--offline` removes the NIC; NAT otherwise allows outbound only.
-8. **Recovery** — revert the baseline snapshot.
+8. **Recovery** — revert the baseline snapshot, or use the fstab repair methods
+   in Step E if the guest cannot boot.
 
 Common symptoms:
 
@@ -325,7 +370,10 @@ Common symptoms:
 | GRUB then silence after "Loading initial ramdisk" | Installed kernel lacks `console=ttyS0`; see README Part 2.1 |
 | Installer repeats after completion | You rebooted with `--iso` still attached |
 | Socket file left in folder | Interrupted shell; launcher removes stale sockets at startup |
-| `sudo` not working | User not in `sudo` group; use recovery mode as root |
+| `virtio-fs: tag <...> not found` | fstab tag typo; must be `cell_share` with an underscore |
+| `Failed to mount mnt-workspace.mount` / emergency mode | Wrong fstab tag; `nofail` turns this into a warning |
+| Recovery mode says root account locked | No root password set; use offline edit or GRUB `init=/bin/bash` |
+| `sudo` not working | User not in `sudo` group; use one of the fstab/root repair methods above |
 
 ---
 
