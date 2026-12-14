@@ -208,24 +208,31 @@ reboot
 
 Log out/in or reboot, then `sudo whoami` should print `root`.
 
-If you cannot get root: reboot → GRUB → **Advanced options** → **recovery
-mode** → **root** shell, then run the `usermod` command and `reboot -f`.
+If you cannot get root because you left the root password blank, note that
+Debian's recovery/rescue shell cannot open: `Cannot open access to console,
+the root account is locked`. Use one of the methods in Troubleshooting —
+GRUB `init=/bin/bash`, or an offline edit from the host — then run the `usermod`
+command and `reboot -f`.
 
 For a clean rebuild, leave the root password blank during installation; Debian
 will add your user to `sudo` automatically.
 
 ### 2.3 Mount the shared folder
 
-The VirtioFS tag is always **`cell_share`**:
+The VirtioFS tag is always **`cell_share`** — underscore, not hyphen. Tags are
+case-sensitive and must match exactly.
 
 ```bash
 sudo mkdir -p /mnt/workspace
-echo 'cell_share /mnt/workspace virtiofs defaults 0 0' | sudo tee -a /etc/fstab
-sudo mount -a
+echo 'cell_share /mnt/workspace virtiofs defaults,nofail 0 0' | sudo tee -a /etc/fstab
+sudo mount -a && echo MOUNT_OK
 mount | grep virtiofs        # should show cell_share
 ```
 
-The tag never changes between VMs, so cloning never requires editing fstab.
+`nofail` means a missing or mistyped share produces a warning instead of
+dropping the guest into emergency mode at boot. If `mount -a` reports an error,
+**do not reboot** — fix the fstab line first. The tag never changes between
+VMs, so cloning never requires editing fstab.
 
 ### 2.4 Install a terminal program
 
@@ -443,7 +450,37 @@ Capture output with `./start-vm.sh 2>&1 | tee boot.log`.
 
 **`mount -t virtiofs cell_share /mnt/workspace` fails.** Check
 `ls -l .virtiofsd.sock` while running, and that the external drive is attached.
-The tag is always `cell_share`.
+The tag is always `cell_share` with an **underscore**. A hyphen (`cell-share`)
+or any other spelling produces `virtio-fs: tag <cell-share> not found`.
+
+**Boot enters emergency mode with "Failed to mount mnt-workspace.mount".**
+This means the guest fstab tried to mount a tag the host is not advertising.
+The log shows the exact mismatch — for example the host advertises
+`cell_share` while the guest asks for `cell-share`. With `nofail` in the fstab
+line this becomes a warning instead of an emergency.
+
+If root has no password, recovery mode cannot open a root shell:
+`Cannot open access to console, the root account is locked`. Pressing Enter
+only continues the boot and repeats the failure. Fix it one of these ways:
+
+1. **Offline from the host** (VM shut down):
+   ```bash
+   sudo apt install libguestfs-tools
+   sudo virt-customize -a <VM_LABEL>-guest.qcow2 \
+     --edit '/etc/fstab:s/cell-share/cell_share/'
+   ```
+2. **GRUB `init=/bin/bash`**: at the GRUB menu press `e`, append
+   `init=/bin/bash` to the `linux` line, boot with `Ctrl+X`, then:
+   ```bash
+   mount -o remount,rw /
+   sed -i 's/cell-share/cell_share/' /etc/fstab
+   sync
+   reboot -f
+   ```
+3. **One-boot mask**: append `systemd.mask=mnt-workspace.mount` to the `linux`
+   line, log in as your user, fix fstab, then `sudo mount -a`.
+
+After any fix, verify with `sudo mount -a && echo MOUNT_OK` before rebooting.
 
 **Boot takes minutes at "Loading initial ramdisk".** If `--iso` was used,
 you are booting the installer again. If not, the installed kernel may lack the
