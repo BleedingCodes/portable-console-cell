@@ -51,9 +51,15 @@ sha256sum --ignore-missing -c SHA256SUMS
 - One non-Debian ISO → confirm CLI auto-detect works, or GUI works, or the override variables work.
 
 ### Shared folder and console
+- In guest: fstab line is exactly
+  `cell_share /mnt/workspace virtiofs defaults,nofail 0 0` — underscore, not hyphen.
+- In guest: `sudo mount -a && echo MOUNT_OK` → prints `MOUNT_OK` before any reboot.
 - In guest: `mount | grep cell_share` → VirtioFS mount is present.
 - Write a file in guest `/mnt/workspace`, see it on host `workspace/`; write on host, see it in guest.
 - Reboot guest → the fstab mount returns automatically.
+- Negative test in a throwaway guest: change the tag to `cell-share`, confirm
+  `mount -a` fails with `tag <cell-share> not found`, restore `cell_share`, and
+  confirm `nofail` prevents emergency mode on reboot.
 
 ### Interfaces
 - `--headless`: login prompt in the terminal; **Ctrl+A, X** quits QEMU and cleans up `virtiofsd`.
@@ -65,7 +71,7 @@ sha256sum --ignore-missing -c SHA256SUMS
 - `--ephemeral`: create a file in the guest home, exit, relaunch → file is gone; create one in `/mnt/workspace` → it survives.
 
 ### Config, profiles and the fixed tag
-- `./start-vm.sh --profile experiment` → creates `experiment-guest.qcow2`, tag stays `cell_share`, offline + ephemeral on.
+- `./start-vm.sh --profile throwaway` → creates `throwaway-guest.qcow2`, tag stays `cell_share`, offline + ephemeral on.
 - Put `SHARE_TAG="legacy_tag"` in `vm.conf`, run again → QEMU still advertises `cell_share`.
 - Flags beat profiles: a CLI flag overrides the profile default.
 
@@ -81,7 +87,11 @@ sha256sum --ignore-missing -c SHA256SUMS
 
 ### Portability and recovery
 - Copy the whole folder to a second USB and boot there → no absolute paths break. Never let two copies share one `*-guest.qcow2`.
-- Restore the folder from the private repo to an empty drive → README, scripts, `vm.conf` and all five profiles are present.
+- Restore the folder from the private repo to an empty drive → README, scripts, `vm.conf` and all four profiles are present.
+- Fstab repair drill: break the tag in a throwaway guest, reboot into emergency
+  mode, confirm `Cannot open access to console, the root account is locked`,
+  then repair offline with `virt-customize` or via GRUB `init=/bin/bash` and
+  verify a normal boot with `MOUNT_OK`.
 
 ### Limits to remember rather than test
 - VirtioFS `passthrough` means the guest can write that host folder — keep secrets out of it.
