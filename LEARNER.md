@@ -46,17 +46,25 @@ the next start.
 
 ```
 portable-console-cell/
-├── start-vm.sh        the engine: starts virtiofsd and QEMU
-├── configure.sh       optional wizard that writes vm.conf
-├── vm.conf            your settings (plain text)
-├── install-deps.sh    checks/installs host tools
-├── profiles/          example settings for different purposes
-├── README.md          usage reference
-├── LEARNER.md         this manual
-├── TESTING.md         verification checklist
-├── workspace/         the ONLY host folder visible to the guest
-├── installer/         temporary extracted installer kernel/initrd
-└── .virtiofsd.sock    temporary socket for file sharing
+├──Scripts/
+│   ├── start-vm.sh            # launcher (non-interactive)
+|   ├── configure.sh           # one-time setup wizard -> vm.conf
+│   ├── vm.conf                # plain-text configuration
+│   ├── install-deps.sh        # host dependency check/install
+│   ├── main-guest.qcow2       # created automatically (40 GB)
+│   └── .virtiofsd.sock        # temporary; removed on exit
+├── profiles/                  # example configs
+│   ├── default.conf
+│   ├── terminal-app.conf
+│   ├── desktop-app.conf
+│   └── throwaway.conf
+├── ISO/
+│   └──debian-13-netinst.iso   # you download this (not included)
+├── README.md                  # this manual
+├── LEARNER.md                 # learning and maintenance guide
+├── TESTING.md                 # verification checklist
+├── workspace/                 # the ONLY folder shared with the guest
+└── installer/                # extracted kernel/initrd for --cli-install
 ```
 
 Rule of thumb: **never edit `start-vm.sh` for everyday changes**. Edit `vm.conf`
