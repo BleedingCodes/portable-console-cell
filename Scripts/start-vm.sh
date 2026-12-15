@@ -5,13 +5,26 @@
 # No libvirt, no libvirtd, no background daemons. Everything lives in the
 # folder where this script sits (intended to be an external drive):
 #
-#   portable-console-cell/
-#   ├── start-vm.sh            <-- this file
-#   ├── README.md
-#   ├── main-guest.qcow2   <-- created automatically (40 GB, sparse)
-#   ├── workspace/             <-- the ONLY folder shared with the guest
-#   ├── installer/             <-- extracted kernel/initrd for --cli-install
-#   └── .virtiofsd.sock        <-- temporary, removed on exit
+# portable-console-cell/
+# ├──Scripts/
+# │   ├── start-vm.sh            # launcher (non-interactive)
+# |   ├── configure.sh           # one-time setup wizard -> vm.conf
+# │   ├── vm.conf                # plain-text configuration
+# │   ├── install-deps.sh        # host dependency check/install
+# │   ├── main-guest.qcow2       # created automatically (40 GB)
+# │   └── .virtiofsd.sock        # temporary; removed on exit
+# ├── profiles/                  # example configs
+# │   ├── default.conf
+# │   ├── terminal-app.conf
+# │   ├── desktop-app.conf
+# │   └── throwaway.conf
+# ├── ISO/
+# │   └──debian-13-netinst.iso   # you download this (not included)
+# ├── README.md                  # this manual
+# ├── LEARNER.md                 # learning and maintenance guide
+# ├── TESTING.md                 # verification checklist
+# ├── workspace/                 # the ONLY folder shared with the guest
+# └── installer/                # extracted kernel/initrd for --cli-install
 #
 # Typical use:
 #   ./start-vm.sh --iso ./debian-13-netinst.iso --gui-install   # install OS (GUI)
