@@ -73,7 +73,7 @@ portable-console-cell/
 ├── ISO/
 │   └──debian-13-netinst.iso   # you download this (not included)
 ├── workspace/                 # the ONLY folder shared with the guest
-└──  installer/                # extracted kernel/initrd for --cli-install
+└── installer/                # extracted kernel/initrd for --cli-install
 ```
 
 ---
