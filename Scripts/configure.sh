@@ -11,7 +11,7 @@
 set -Eeuo pipefail
 
 BASE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-CONFIG_FILE="$BASE_DIR/vm.conf"
+CONFIG_FILE="$BASE_DIR/Scripts/vm.conf"
 
 # Prefill from an existing config, if any.
 if [ -f "$CONFIG_FILE" ]; then
