@@ -62,9 +62,6 @@ portable-console-cell/
 │   ├── install-deps.sh        # host dependency check/install
 │   ├── main-guest.qcow2       # created automatically (40 GB)
 │   └── .virtiofsd.sock        # temporary; removed on exit
-├── README.md                  # this manual
-├── LEARNER.md                 # learning and maintenance guide
-├── TESTING.md                 # verification checklist
 ├── profiles/                  # example configs
 │   ├── default.conf
 │   ├── terminal-app.conf
@@ -72,6 +69,9 @@ portable-console-cell/
 │   └── throwaway.conf
 ├── ISO/
 │   └──debian-13-netinst.iso   # you download this (not included)
+├── README.md                  # this manual
+├── LEARNER.md                 # learning and maintenance guide
+├── TESTING.md                 # verification checklist
 ├── workspace/                 # the ONLY folder shared with the guest
 └── installer/                # extracted kernel/initrd for --cli-install
 ```
