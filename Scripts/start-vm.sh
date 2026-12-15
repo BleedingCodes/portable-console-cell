@@ -165,7 +165,7 @@ SHARE_TAG="cell_share"
 DISK_IMG="$BASE_DIR/${VM_LABEL}-guest.qcow2"
 SHARED_DIR="$BASE_DIR/../workspace"
 SOCK_PATH="$BASE_DIR/.virtiofsd.sock"
-INSTALLER_DIR="$BASE_DIR/$INSTALLER_CACHE_DIRNAME"
+INSTALLER_DIR="$BASE_DIR/../$INSTALLER_CACHE_DIRNAME"
 
 if [ -n "$ISO_PATH" ] && [ ! -f "$ISO_PATH" ]; then die "ISO not found: $ISO_PATH"; fi
 if [ -n "$ISO_MODE" ] && [ -z "$ISO_PATH" ]; then die "Installer mode needs --iso PATH"; fi
