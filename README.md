@@ -55,23 +55,25 @@ Quit a serial session with **Ctrl+A**, then **X**.
 
 ```
 portable-console-cell/
-├── start-vm.sh            # launcher (non-interactive)
-├── configure.sh           # one-time setup wizard -> vm.conf
-├── vm.conf                # plain-text configuration
-├── install-deps.sh        # host dependency check/install
-├── README.md              # this manual
-├── LEARNER.md             # learning and maintenance guide
-├── TESTING.md             # verification checklist
-├── profiles/              # example configs
+├──Scripts/
+│   ├── start-vm.sh            # launcher (non-interactive)
+|   ├── configure.sh           # one-time setup wizard -> vm.conf
+│   ├── vm.conf                # plain-text configuration
+│   ├── install-deps.sh        # host dependency check/install
+│   ├── main-guest.qcow2       # created automatically (40 GB)
+│   └── .virtiofsd.sock        # temporary; removed on exit
+├── README.md                  # this manual
+├── LEARNER.md                 # learning and maintenance guide
+├── TESTING.md                 # verification checklist
+├── profiles/                  # example configs
 │   ├── default.conf
 │   ├── terminal-app.conf
 │   ├── desktop-app.conf
 │   └── throwaway.conf
-├── debian-13-netinst.iso  # you download this (not included)
-├── main-guest.qcow2       # created automatically (40 GB)
-├── workspace/             # the ONLY folder shared with the guest
-├── installer/             # extracted kernel/initrd for --cli-install
-└── .virtiofsd.sock        # temporary; removed on exit
+├── ISO/
+│   └──debian-13-netinst.iso   # you download this (not included)
+├── workspace/                 # the ONLY folder shared with the guest
+└──  installer/                # extracted kernel/initrd for --cli-install
 ```
 
 ---
