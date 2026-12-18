@@ -298,9 +298,17 @@ Both can be used at the same time. During installation, the install flag wins.
 While the VM is shut down:
 
 ```bash
+List the the snapshots:
 qemu-img snapshot -l main-guest.qcow2
+
+Create the snapshot:
 qemu-img snapshot -c clean-baseline main-guest.qcow2
+
+Restore/Revert to the snapshot:
 qemu-img snapshot -a clean-baseline main-guest.qcow2
+
+Delete the snapshot:
+qemu-img snapshot -d clean-baseline main-guest.qcow2
 ```
 
 Snapshots cover the disk image, **not** the contents of `workspace/`.
