@@ -311,6 +311,8 @@ Delete the snapshot:
 qemu-img snapshot -d clean-baseline main-guest.qcow2
 ```
 
+
+
 Snapshots cover the disk image, **not** the contents of `workspace/`.
 
 ---
