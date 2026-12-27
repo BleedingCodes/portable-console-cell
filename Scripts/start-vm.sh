@@ -127,14 +127,14 @@ VIRTIOFSD_PID=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --iso)        ISO_PATH="${2:-}"; shift 2 ;;
+        --iso)        [ $# -ge 2 ] || die "--iso requires a path"; ISO_PATH="$2"; shift 2 ;;
         --gui-install)   ISO_MODE="gui"; shift ;;
         --cli-install)   ISO_MODE="cli"; shift ;;
         --headless)   DISPLAY_MODE="headless"; shift ;;
         --gui)        DISPLAY_MODE="gui"; shift ;;
         --offline)    OFFLINE=1; shift ;;
         --ephemeral)  EPHEMERAL=1; shift ;;
-        --profile)    PROFILE_NAME="${2:-}"; shift 2 ;;
+        --profile)    [ $# -ge 2 ] || die "--profile requires a name"; PROFILE_NAME="$2"; shift 2 ;;
         -h|--help)    usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
     esac
@@ -161,11 +161,13 @@ if [ -z "$EPHEMERAL" ]; then EPHEMERAL="${DEFAULT_EPHEMERAL:-0}"; fi
 #   cell_share /mnt/workspace virtiofs defaults,nofail 0 0
 SHARE_TAG="cell_share"
 
+# Validate VM_LABEL to prevent path traversal from manual edits or profiles.
+[[ "$VM_LABEL" =~ ^[a-zA-Z0-9_-]+$ ]] || die "Invalid VM_LABEL: $VM_LABEL"
+
 # Derive per-VM paths from VM_LABEL (terminal program by default).
 DISK_IMG="$BASE_DIR/${VM_LABEL}-guest.qcow2"
 SHARED_DIR="$BASE_DIR/../workspace"
 SOCK_PATH="$BASE_DIR/.virtiofsd-${VM_LABEL}.sock"
-INSTALLER_DIR="$BASE_DIR/../$INSTALLER_CACHE_DIRNAME"
 
 if [ -n "$ISO_PATH" ] && [ ! -f "$ISO_PATH" ]; then die "ISO not found: $ISO_PATH"; fi
 if [ -n "$ISO_MODE" ] && [ -z "$ISO_PATH" ]; then die "Installer mode needs --iso PATH"; fi
@@ -187,16 +189,16 @@ for pair in \
     fi
     log "Found $cmd -> $resolved"
 done
-[ -r /dev/kvm ] || log "WARNING: /dev/kvm not readable; add your user to the kvm group and re-login."
+[ -r /dev/kvm ] && [ -w /dev/kvm ] || die "/dev/kvm is not accessible; add your user to the kvm group and re-login (sudo usermod -aG kvm \"\$USER\")."
 mkdir -p "$SHARED_DIR" "$INSTALLER_DIR"
 if [ -S "$SOCK_PATH" ]; then
-    if pgrep -f "socket-path=${SOCK_PATH}" >/dev/null 2>&1; then
-        log "WARNING: a running virtiofsd still owns $SOCK_PATH — shut that VM down first."
-    else
-        log "Removing stale VirtioFS socket: $SOCK_PATH"
+    if command -v fuser >/dev/null 2>&1 && fuser "$SOCK_PATH" >/dev/null 2>&1; then
+        die "Another VM (${VM_LABEL}) is already using $SOCK_PATH — shut it down first."
     fi
+    log "Removing stale VirtioFS socket: $SOCK_PATH"
+    rm -f "$SOCK_PATH"
 fi
-rm -f "$SOCK_PATH"
+
 
 # Single EXIT cleanup: stop virtiofsd, remove its socket, unmount a temporarily
 # loop-mounted ISO (only used when bsdtar is unavailable).
@@ -266,7 +268,7 @@ if [ -n "$ISO_PATH" ]; then
             log "ISO extraction method: sudo loop-mount (bsdtar not found)"
         fi
         if [ "$HAVE_BSDTAR" -eq 0 ]; then
-            ISO_MOUNT_DIR="/mnt/terminal program-iso-$$"
+            ISO_MOUNT_DIR="/mnt/portable-cell-iso-$$"
             sudo mkdir -p "$ISO_MOUNT_DIR"
             sudo mount -o loop,ro "$ISO_PATH" "$ISO_MOUNT_DIR"
         fi
@@ -345,7 +347,7 @@ elif [ -n "$ISO_PATH" ] && [ "$ISO_MODE" = "cli" ]; then
 fi
 
 if [ "$DISPLAY_MODE" = "gui" ]; then
-    DISPLAY_ARGS=(-display gtk,gl=on -serial mon:stdio)
+    DISPLAY_ARGS=(-display gtk -serial mon:stdio)
     log "Interface: GTK window (serial console also available in this terminal)"
 else
     DISPLAY_ARGS=(-display none -serial mon:stdio)
@@ -374,8 +376,10 @@ VIRTIOFSD_PID=$!
 
 for _ in $(seq 1 30); do
     [ -S "$SOCK_PATH" ] && break
+    kill -0 "$VIRTIOFSD_PID" 2>/dev/null || die "virtiofsd exited unexpectedly before creating $SOCK_PATH"
     sleep 0.1
 done
+
 [ -S "$SOCK_PATH" ] || die "virtiofsd socket did not appear at $SOCK_PATH"
 
 # ------------------ launch QEMU --------------------------------------------
