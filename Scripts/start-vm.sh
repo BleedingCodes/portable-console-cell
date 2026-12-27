@@ -145,7 +145,7 @@ if [ -n "$PROFILE_NAME" ]; then
     if ! [[ "$PROFILE_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then
         die "Invalid profile name: $PROFILE_NAME"
     fi
-    PROFILE_FILE="$BASE_DIR/profiles/${PROFILE_NAME}.conf"
+    PROFILE_FILE="$BASE_DIR/../profiles/${PROFILE_NAME}.conf"
     [ -f "$PROFILE_FILE" ] || die "Profile not found: $PROFILE_FILE"
     # shellcheck disable=SC1090
     . "$PROFILE_FILE"
