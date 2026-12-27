@@ -164,7 +164,7 @@ SHARE_TAG="cell_share"
 # Derive per-VM paths from VM_LABEL (terminal program by default).
 DISK_IMG="$BASE_DIR/${VM_LABEL}-guest.qcow2"
 SHARED_DIR="$BASE_DIR/../workspace"
-SOCK_PATH="$BASE_DIR/.virtiofsd.sock"
+SOCK_PATH="$BASE_DIR/.virtiofsd-${VM_LABEL}.sock"
 INSTALLER_DIR="$BASE_DIR/../$INSTALLER_CACHE_DIRNAME"
 
 if [ -n "$ISO_PATH" ] && [ ! -f "$ISO_PATH" ]; then die "ISO not found: $ISO_PATH"; fi
