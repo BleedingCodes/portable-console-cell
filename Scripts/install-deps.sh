@@ -87,7 +87,7 @@ for i in "${!COMMANDS[@]}"; do
     fi
 done
 
-if [ -r /dev/kvm ]; then
+if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
     log "KVM device available: /dev/kvm"
 else
     log "WARNING: /dev/kvm is not readable by this user."
