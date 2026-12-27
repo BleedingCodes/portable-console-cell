@@ -49,6 +49,8 @@ yesno() {
 # Quote a value so it is safe to write as a shell assignment.
 q() {
     local s="$1"
+    s="${s//$'\n'/ }"
+    s="${s//$'\r'/}"
     s="${s//\\/\\\\}"
     s="${s//\"/\\\"}"
     s="${s//\$/\\\$}"
@@ -149,4 +151,5 @@ echo "     then: sudo mkdir -p /mnt/workspace && sudo mount -a"
 echo "  4. Daily: ./start-vm.sh         # or: ./start-vm.sh --profile <name>"
 echo
 echo "Tip: you can also start from a prepared example:"
-echo "  cp profiles/desktop-app.conf vm.conf"
+echo "  cp ../profiles/desktop-app.conf vm.conf"
+
