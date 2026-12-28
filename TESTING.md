@@ -68,6 +68,8 @@ cd ..
 ### Interfaces
 - `--headless`: login prompt in the terminal; **Ctrl+A, X** quits QEMU and cleans up `virtiofsd` and `Scripts/.virtiofsd-<VM_LABEL>.sock`.
 - `--gui`: GTK window opens, and the serial terminal remains usable at the same time.
+  - On a CLI-only guest (installed via `--cli-install` with no desktop environment): confirm the GTK window opens to a CLI login (`tty1`), **Alt + Left/Right Arrow** cycles through `tty1`–`tty6`, and both the serial terminal and GTK TTYs can run independent sessions simultaneously.
+
 
 ### Isolation switches
 - Normal run: `curl -I https://deb.debian.org` works from the guest.
