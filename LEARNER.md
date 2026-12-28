@@ -19,7 +19,7 @@ Think of the folder as a **cell**:
 - It has one shared directory (`workspace/`) — the only bridge to the host.
 - It has one launcher (`Scripts/start-vm.sh`) — the only thing that starts the VM.
 - It has one configuration file (`Scripts/vm.conf`) — the only place settings live.
-- It has one console — either a terminal (serial) or a GTK window.
+- It has direct console access — a serial terminal, plus a GTK window for virtual consoles (TTYs) or a desktop.
 
 There is **no management daemon**. When the launcher exits, nothing remains
 running except possibly a stale per-VM socket file (`Scripts/.virtiofsd-<VM_LABEL>.sock`),
@@ -235,6 +235,7 @@ The methods differ only in how you reach `/etc/fstab` to change it.
 1. Plug in the external drive.
 2. `cd` into the `portable-console-cell/` folder.
 3. `./Scripts/start-vm.sh` for headless terminal access, or `--gui` for a window.
+   > **Tip (Multiple terminals without SSH or `tmux`):** If you installed via `--cli-install` without a desktop environment, launching with `--gui` opens **two** usable console interfaces at once: your launching terminal stays attached to the serial console, while the GTK window opens a direct CLI session (`tty1`). Inside the GTK window, press **Alt + Left/Right Arrow** to switch between virtual consoles `tty1` through `tty6`.
 4. Work inside `/mnt/workspace`.
 5. Quit with `Ctrl+A, X`.
 6. If something went wrong, revert to the baseline snapshot.
@@ -402,7 +403,8 @@ Common symptoms:
 6. Take a snapshot, make a change, revert, and verify the change disappeared.
 7. Break `ISO_KERNEL_PATH` deliberately on a test ISO, read the error, and fix it using the paths printed by the launcher.
 8. Restore the whole folder from your private repo to a new drive and boot it.
-
+9. Launch a CLI-only VM with --gui, log in on the serial console, then switch to the GTK window and use Alt + Right Arrow to log into tty2.
+    
 ---
 
 ## 12. Quick glossary
