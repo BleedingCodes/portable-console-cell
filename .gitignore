@@ -1,0 +1,36 @@
+# VM disk images (large sparse qcow2 files)
+*.qcow2
+*.img
+
+# Installer ISOs and extracted boot files
+ISO/*
+!ISO/.gitkeep
+installer/*
+!installer/.gitkeep
+*.iso
+
+# Shared host-guest workspace contents (keep the folder structure)
+workspace/*
+!workspace/.gitkeep
+
+# Temporary VirtioFS Unix sockets and lock/pid files
+.virtiofsd*.sock
+*.sock
+*.pid
+
+# Configuration backups created by configure.sh
+*.bak.*
+Scripts/vm.conf.bak.*
+
+# Boot capture logs and temporary artifacts
+boot.log
+*.log
+*.tmp
+
+# OS / Editor clutter
+.DS_Store
+Thumbs.db
+*~
+*.swp
+.vscode/
+.idea/
