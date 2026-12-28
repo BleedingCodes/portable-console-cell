@@ -286,6 +286,8 @@ If you installed via `--cli-install` without a desktop environment, launching wi
 
 - **Terminal 1:** The serial console in your launching terminal.
 - **Terminal 2+:** The GTK window, which opens a direct CLI session (`tty1`). Use **Alt + Left/Right Arrow** inside the GTK window to switch between virtual consoles `tty1` through `tty6`.
+  
+- **Input & clipboard isolation:** Clicking inside the GTK window captures your keyboard (press **Ctrl+Alt+G** to release input grab back to the host). Shared clipboard is intentionally disabled so an untrusted guest cannot read or inject data into your host clipboard.
 
 ---
 
@@ -336,6 +338,9 @@ Snapshots cover the disk image, **not** the contents of `workspace/`.
 - Optional: if you run a local model service on the host, the guest can reach
   the host loopback at `10.0.2.2:<port>` under user-mode networking, avoiding
   keys in the guest entirely.
+- **Treat `workspace/` files as untrusted on the host:** Because `virtiofsd` maps files directly to the host filesystem, a malicious guest program       cannot escape `/mnt/workspace`, *but* it can plant symlinks pointing to sensitive host paths (e.g., `~/.ssh/id_rsa`) or create executables/scripts     that execute if you open or run them on your host OS later.
+- **Avoid running `sudo` inside `/mnt/workspace`:** Files created as root in the guest may end up owned by your host user or carry unexpected            permissions on the host filesystem.
+
 
 ---
 
