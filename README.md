@@ -4,7 +4,7 @@ This folder builds **one self-contained virtual machine** for trying a program
 in isolation. The example is a terminal program, but the same pattern works for
 a desktop application or a throwaway experiment.
 
-- **Pure `qemu-system-x86_64`**, invoked directly by `start-vm.sh`.
+- **Pure `qemu-system-x86_64`**, invoked directly by `Scripts/start-vm.sh`.
 - **No libvirt / no libvirtd / no background daemons** left on the host.
 - **Everything lives in this folder** — designed to sit on an external drive.
 - **One shared folder only**: `workspace/` → `/mnt/workspace` in the guest.
@@ -17,15 +17,17 @@ verification checklist.
 
 ## Quick reference
 
+Run these commands from the root `portable-console-cell/` directory:
+
 ```bash
-./install-deps.sh                         # check/install host tools
-./configure.sh                            # optional: answer questions -> vm.conf
-./start-vm.sh --iso ./debian-13-netinst.iso --cli-install   # install OS (serial)
-./start-vm.sh --iso ./debian-13-netinst.iso --gui-install   # install OS (window)
-./start-vm.sh                             # daily: headless serial console
-./start-vm.sh --gui                       # daily: GTK window
-./start-vm.sh --offline --ephemeral       # air-gapped throwaway session
-sudo virsh ...                            # NOT USED: this project has no libvirt
+./Scripts/install-deps.sh                                         # check/install host tools
+./Scripts/configure.sh                                            # optional: answer questions -> Scripts/vm.conf
+./Scripts/start-vm.sh --iso ./ISO/debian-13-netinst.iso --cli-install   # install OS (serial)
+./Scripts/start-vm.sh --iso ./ISO/debian-13-netinst.iso --gui-install   # install OS (window)
+./Scripts/start-vm.sh                                             # daily: headless serial console
+./Scripts/start-vm.sh --gui                                       # daily: GTK window
+./Scripts/start-vm.sh --offline --ephemeral                       # air-gapped throwaway session
+sudo virsh ...                                                    # NOT USED: this project has no libvirt
 ```
 
 Quit a serial session with **Ctrl+A**, then **X**.
@@ -37,14 +39,14 @@ Quit a serial session with **Ctrl+A**, then **X**.
 | Item | Default |
 |---|---|
 | Hypervisor | Pure QEMU/KVM (`qemu-system-x86_64`) |
-| RAM | 3 GB (`RAM="3G"`) |
+| RAM | 3 GB (`RAM="3G"`, or `4G` in default `Scripts/vm.conf`) |
 | vCPUs | 2 |
-| Disk | 40 GB sparse `qcow2`, created automatically beside the script |
-| Disk file | `<VM_LABEL>-guest.qcow2` → `main-guest.qcow2` by default |
+| Disk | 40 GB sparse `qcow2`, created automatically inside `Scripts/` |
+| Disk file | `Scripts/<VM_LABEL>-guest.qcow2` → `Scripts/main-guest.qcow2` by default |
 | OS install | ISO-based, with GUI or CLI installer switch |
 | Guest setup | Manual — documented below |
-| File sharing | `virtiofsd` started by the script, Unix socket, constant tag `cell_share`, mounted at `/mnt/workspace` |
-| Snapshots | `qemu-img snapshot -c/-a clean-baseline` |
+| File sharing | `virtiofsd` started by the script, per-VM Unix socket (`Scripts/.virtiofsd-<VM_LABEL>.sock`), constant tag `cell_share`, mounted at `/mnt/workspace` |
+| Snapshots | `qemu-img snapshot -c/-a clean-baseline Scripts/main-guest.qcow2` |
 | Interfaces | Headless serial console and/or GTK window |
 | Isolation switches | `--offline` (air-gap) and `--ephemeral` (throwaway) |
 | Network | QEMU user-mode NAT, outbound only |
@@ -55,25 +57,25 @@ Quit a serial session with **Ctrl+A**, then **X**.
 
 ```
 portable-console-cell/
-├──Scripts/
-│   ├── start-vm.sh            # launcher (non-interactive)
-|   ├── configure.sh           # one-time setup wizard -> vm.conf
-│   ├── vm.conf                # plain-text configuration
-│   ├── install-deps.sh        # host dependency check/install
-│   ├── main-guest.qcow2       # created automatically (40 GB)
-│   └── .virtiofsd.sock        # temporary; removed on exit
-├── profiles/                  # example configs
+├── Scripts/
+│   ├── start-vm.sh                 # launcher (non-interactive)
+│   ├── configure.sh                # one-time setup wizard -> Scripts/vm.conf
+│   ├── vm.conf                     # plain-text configuration
+│   ├── install-deps.sh             # host dependency check/install
+│   ├── main-guest.qcow2            # created automatically (40 GB)
+│   └── .virtiofsd-main.sock        # temporary per-VM socket; removed on exit
+├── profiles/                       # example configs
 │   ├── default.conf
 │   ├── terminal-app.conf
 │   ├── desktop-app.conf
 │   └── throwaway.conf
 ├── ISO/
-│   └──debian-13-netinst.iso   # you download this (not included)
-├── README.md                  # this manual
-├── LEARNER.md                 # learning and maintenance guide
-├── TESTING.md                 # verification checklist
-├── workspace/                 # the ONLY folder shared with the guest
-└── installer/                # extracted kernel/initrd for --cli-install
+│   └── debian-13-netinst.iso       # you download this (not included)
+├── README.md                       # this manual
+├── LEARNER.md                      # learning and maintenance guide
+├── TESTING.md                      # verification checklist
+├── workspace/                      # the ONLY folder shared with the guest
+└── installer/                      # extracted kernel/initrd for --cli-install
 ```
 
 ---
@@ -82,11 +84,11 @@ portable-console-cell/
 
 | File | Purpose |
 |---|---|
-| `start-vm.sh` | Launches `virtiofsd` + QEMU, handles flags, cleans up on exit. |
-| `configure.sh` | Optional wizard. Asks safe questions (name, RAM, CPU, disk, interface, ISO layout, isolation defaults) and writes `vm.conf`. Never asks for secrets. The VirtioFS tag is fixed, so it is not asked. |
-| `vm.conf` | Plain KEY=VALUE config sourced by `start-vm.sh`. |
+| `Scripts/start-vm.sh` | Launches `virtiofsd` + QEMU, handles flags, cleans up on exit. |
+| `Scripts/configure.sh` | Optional wizard. Asks safe questions (name, RAM, CPU, disk, interface, ISO layout, isolation defaults) and writes `Scripts/vm.conf`. Never asks for secrets. The VirtioFS tag is fixed, so it is not asked. |
+| `Scripts/vm.conf` | Plain KEY=VALUE config sourced by `Scripts/start-vm.sh`. |
 | `profiles/` | Ready-made configs: `default`, `terminal-app`, `desktop-app`, `throwaway`. |
-| `install-deps.sh` | Checks/installs host tools. `--bsdtar-only` installs `libarchive-tools`, which provides `bsdtar` on Debian/LMDE. |
+| `Scripts/install-deps.sh` | Checks/installs host tools. `--bsdtar-only` installs `libarchive-tools`, which provides `bsdtar` on Debian/LMDE. |
 | `README.md` | Usage reference. |
 | `LEARNER.md` | Fundamentals, maintenance, and exercises. |
 | `TESTING.md` | Test matrix and trust checklist. |
@@ -94,7 +96,7 @@ portable-console-cell/
 Settings resolve in this order (**later wins**):
 
 ```
-built-in defaults  ->  vm.conf  ->  --profile NAME  ->  command-line flags
+built-in defaults  ->  Scripts/vm.conf  ->  --profile NAME  ->  command-line flags
 ```
 
 ---
@@ -103,18 +105,18 @@ built-in defaults  ->  vm.conf  ->  --profile NAME  ->  command-line flags
 
 ```bash
 sudo apt update
-sudo apt install -y qemu-system-x86 qemu-utils virtiofsd acl
+sudo apt install -y qemu-system-x86 qemu-utils virtiofsd libarchive-tools acl
 sudo usermod -aG kvm "$USER"
 ```
 
-Log out and back in so your user can access `/dev/kvm` without sudo.
+Log out and back in so your user has read and write access to `/dev/kvm` without sudo.
 
 Check tools:
 
 ```bash
-./install-deps.sh              # check all, install missing
-./install-deps.sh --check      # report only
-./install-deps.sh --bsdtar-only # just the CLI-install dependency
+./Scripts/install-deps.sh              # check all, install missing
+./Scripts/install-deps.sh --check      # report only
+./Scripts/install-deps.sh --bsdtar-only # just the CLI-install dependency
 ```
 
 `bsdtar` comes from package **`libarchive-tools`** on Debian/LMDE. It lets the
@@ -122,7 +124,7 @@ script read the ISO directly, avoiding `sudo mount -o loop,ro`.
 
 ---
 
-## `start-vm.sh` options
+## `Scripts/start-vm.sh` options
 
 | Option | Meaning |
 |---|---|
@@ -133,7 +135,7 @@ script read the ISO directly, avoiding `sudo mount -o loop,ro`.
 | `--gui` | Daily mode: GTK window; serial console also available in the terminal. |
 | `--offline` | Remove the virtual NIC (`-nic none`): full air-gap. |
 | `--ephemeral` | Throwaway session (`-snapshot`): guest disk changes vanish on exit; `workspace/` still persists. |
-| `--profile NAME` | Load `profiles/NAME.conf`, overriding `vm.conf` (flags still win). |
+| `--profile NAME` | Load `profiles/NAME.conf`, overriding `Scripts/vm.conf` (flags still win). |
 | `-h`, `--help` | Show help. |
 
 When `--iso` is used, the install mode decides the interface for that run.
@@ -142,36 +144,37 @@ When `--iso` is used, the install mode decides the interface for that run.
 
 ## Part 1 — Install the guest OS
 
-Download a Debian 13 netinst ISO into this folder:
+Download a Debian 13 netinst ISO into the `ISO/` folder:
 
 ```bash
 # Pick the current netinst filename from:
 #   https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/
-wget -O debian-13-netinst.iso '<paste the full netinst URL here>'
+mkdir -p ISO
+wget -O ISO/debian-13-netinst.iso '<paste the full netinst URL here>'
 ```
 
 ### Graphical installer
 
 ```bash
-./start-vm.sh --iso ./debian-13-netinst.iso --gui-install
+./Scripts/start-vm.sh --iso ./ISO/debian-13-netinst.iso --gui-install
 ```
 
 ### Text installer over serial
 
 ```bash
-./start-vm.sh --cli-install --iso ./debian-13-netinst.iso
+./Scripts/start-vm.sh --cli-install --iso ./ISO/debian-13-netinst.iso
 ```
 
 The script extracts the installer kernel/initrd (Debian 13 uses
 `install.amd/vmlinuz` + `install.amd/initrd.gz`; Debian 12 and older use
-`install.amd64/...`) and boots with `console=ttyS0,115200 text`. The default
-`ISO_APPEND` also includes `--- console=ttyS0,115200n8`, which tells Debian's
-installer to copy the console setting into the **installed system's** GRUB
-config. That is what makes the installed VM usable headlessly.
+`install.amd64/...`) into `installer/` and boots with `console=ttyS0,115200 text`.
+The default `ISO_APPEND` also includes `--- console=ttyS0,115200n8`, which tells
+Debian's installer to copy the console setting into the **installed system's**
+GRUB config. That is what makes the installed VM usable headlessly.
 
 **Important handoff:** when installation completes, do **not** reboot while
 `--iso` is still attached — that boots the installer again. Quit with
-**Ctrl+A, X**, then run `./start-vm.sh` with no flags.
+**Ctrl+A, X**, then run `./Scripts/start-vm.sh` with no flags.
 
 ---
 
@@ -271,8 +274,8 @@ Check your program's version — rule formats differ between major versions.
 ## Part 3 — Daily interfaces
 
 ```bash
-./start-vm.sh         # headless serial console (default)
-./start-vm.sh --gui   # GTK window; serial console still available in terminal
+./Scripts/start-vm.sh         # headless serial console (default)
+./Scripts/start-vm.sh --gui   # GTK window; serial console still available in terminal
 ```
 
 Both can be used at the same time. During installation, the install flag wins.
@@ -282,9 +285,9 @@ Both can be used at the same time. During installation, the install flag wins.
 ## Part 4 — Isolation switches
 
 ```bash
-./start-vm.sh --offline
-./start-vm.sh --ephemeral
-./start-vm.sh --offline --ephemeral
+./Scripts/start-vm.sh --offline
+./Scripts/start-vm.sh --ephemeral
+./Scripts/start-vm.sh --offline --ephemeral
 ```
 
 - `--offline` removes the virtual NIC: no network at all.
@@ -298,20 +301,18 @@ Both can be used at the same time. During installation, the install flag wins.
 While the VM is shut down:
 
 ```bash
-List the the snapshots:
-qemu-img snapshot -l main-guest.qcow2
+# List the snapshots:
+qemu-img snapshot -l Scripts/main-guest.qcow2
 
-Create the snapshot:
-qemu-img snapshot -c clean-baseline main-guest.qcow2
+# Create a snapshot:
+qemu-img snapshot -c clean-baseline Scripts/main-guest.qcow2
 
-Restore/Revert to the snapshot:
-qemu-img snapshot -a clean-baseline main-guest.qcow2
+# Restore/Revert to a snapshot:
+qemu-img snapshot -a clean-baseline Scripts/main-guest.qcow2
 
-Delete the snapshot:
-qemu-img snapshot -d clean-baseline main-guest.qcow2
+# Delete a snapshot:
+qemu-img snapshot -d clean-baseline Scripts/main-guest.qcow2
 ```
-
-
 
 Snapshots cover the disk image, **not** the contents of `workspace/`.
 
@@ -338,17 +339,18 @@ One folder = one VM = one disk + one workspace + one VirtioFS tag. Clone it:
 ```bash
 cp -a portable-console-cell my-other-vm
 cd my-other-vm
-rm -f *-guest.qcow2 .virtiofsd.sock
+rm -f Scripts/*-guest.qcow2 Scripts/.virtiofsd-*.sock
 rm -rf workspace/*
-cp profiles/terminal-app.conf vm.conf   # or run ./configure.sh
-./start-vm.sh --iso ./debian-13-netinst.iso --cli-install
+cp profiles/terminal-app.conf Scripts/vm.conf   # or run ./Scripts/configure.sh
+./Scripts/start-vm.sh --iso ./ISO/debian-13-netinst.iso --cli-install
 ```
 
-`VM_LABEL` derives the disk name (`<VM_LABEL>-guest.qcow2`). The tag stays
-`cell_share`, so guest fstab never changes. Never point two VMs at one qcow2.
+`VM_LABEL` derives the disk name (`Scripts/<VM_LABEL>-guest.qcow2`) and socket
+name (`Scripts/.virtiofsd-<VM_LABEL>.sock`). The tag stays `cell_share`, so
+guest fstab never changes. Never point two VMs at one qcow2.
 
 Profiles: `default`, `terminal-app`, `desktop-app`, `throwaway`. Use
-`./start-vm.sh --profile NAME`.
+`./Scripts/start-vm.sh --profile NAME`.
 
 ---
 
@@ -365,7 +367,7 @@ arch/x86_64/boot/vmlinuz-linux
    + arch/x86_64/boot/initramfs-linux.img           # Arch
 ```
 
-Override in `vm.conf` if needed:
+Override in `Scripts/vm.conf` if needed:
 
 ```bash
 ISO_KERNEL_PATH="path/inside/iso/vmlinuz"
@@ -373,7 +375,7 @@ ISO_INITRD_PATH="path/inside/iso/initrd.img"
 ISO_APPEND="console=ttyS0,115200 text --- console=ttyS0,115200n8"
 ```
 
-Inspect with `bsdtar -tf your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
+Inspect with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
 
 ---
 
@@ -382,15 +384,17 @@ Inspect with `bsdtar -tf your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
 Use a separate cloned folder with `profiles/desktop-app.conf`:
 
 ```bash
-cp profiles/desktop-app.conf vm.conf
+cp profiles/desktop-app.conf Scripts/vm.conf
 # install XFCE inside the guest (select it in the Debian installer, or):
 sudo apt install -y xfce4
 # install the application from its official package:
 sudo apt install ./<application>.deb
 ```
 
-Run daily with `./start-vm.sh --gui`. The GTK window shows the guest desktop;
-the serial console remains available in the launching terminal.
+Run daily with `./Scripts/start-vm.sh --gui` (or `./Scripts/start-vm.sh` once
+`DEFAULT_DISPLAY_MODE="gui"` is set in `Scripts/vm.conf`). The GTK window shows
+the guest desktop; the serial console remains available in the launching
+terminal.
 
 ---
 
@@ -430,12 +434,11 @@ headless VM.
 
 ## Customizing
 
-Edit `vm.conf` or copy a profile. Precedence: defaults → `vm.conf` → profile
-→ flags.
+Edit `Scripts/vm.conf` or copy a profile. Precedence: defaults → `Scripts/vm.conf` → profile → flags.
 
 ```bash
-VM_LABEL="main"       # disk becomes <VM_LABEL>-guest.qcow2
-RAM="3G"
+VM_LABEL="main"       # disk becomes Scripts/<VM_LABEL>-guest.qcow2
+RAM="4G"
 CPUS="2"
 DISK_SIZE="40G"
 DEFAULT_DISPLAY_MODE="headless"
@@ -443,9 +446,9 @@ DEFAULT_OFFLINE=0
 DEFAULT_EPHEMERAL=0
 ```
 
-The VirtioFS tag is intentionally fixed at `cell_share` in `start-vm.sh`.
+The VirtioFS tag is intentionally fixed at `cell_share` in `Scripts/start-vm.sh`.
 
-To enlarge the disk: shut down, `qemu-img resize <VM_LABEL>-guest.qcow2 +20G`,
+To enlarge the disk: shut down, `qemu-img resize Scripts/<VM_LABEL>-guest.qcow2 +20G`,
 then grow the guest filesystem with `growpart` + `resize2fs`.
 
 ---
@@ -453,17 +456,21 @@ then grow the guest filesystem with `growpart` + `resize2fs`.
 ## Troubleshooting
 
 **"Tool missing" although apt says installed.** Commands are resolved by name
-or common Debian paths (`/usr/libexec/virtiofsd`). Run `./install-deps.sh --check`.
+or common Debian paths (`/usr/libexec/virtiofsd`). Run `./Scripts/install-deps.sh --check`.
+
+**`/dev/kvm is not accessible` error.** Your user needs read and write permissions
+on `/dev/kvm`. Run `sudo usermod -aG kvm "$USER"`, then log out and back in.
 
 **No output in headless mode.** Guest needs `console=ttyS0`; see Part 2.1.
-Capture output with `./start-vm.sh 2>&1 | tee boot.log`.
+Capture output with `./Scripts/start-vm.sh 2>&1 | tee boot.log`.
 
 **Cannot quit serial session.** Ctrl+A, release, then X.
 
 **`mount -t virtiofs cell_share /mnt/workspace` fails.** Check
-`ls -l .virtiofsd.sock` while running, and that the external drive is attached.
-The tag is always `cell_share` with an **underscore**. A hyphen (`cell-share`)
-or any other spelling produces `virtio-fs: tag <cell-share> not found`.
+`ls -l Scripts/.virtiofsd-<VM_LABEL>.sock` while running, and that the external
+drive is attached. The tag is always `cell_share` with an **underscore**. A
+hyphen (`cell-share`) or any other spelling produces
+`virtio-fs: tag <cell-share> not found`.
 
 **Boot enters emergency mode with "Failed to mount mnt-workspace.mount".**
 This means the guest fstab tried to mount a tag the host is not advertising.
@@ -478,8 +485,7 @@ only continues the boot and repeats the failure. Fix it one of these ways:
 1. **Offline from the host** (VM shut down):
    ```bash
    sudo apt install libguestfs-tools
-   sudo virt-customize -a <VM_LABEL>-guest.qcow2 \
-     --edit '/etc/fstab:s/cell-share/cell_share/'
+   sudo virt-customize -a Scripts/<VM_LABEL>-guest.qcow2      --edit '/etc/fstab:s/cell-share/cell_share/'
    ```
 2. **GRUB `init=/bin/bash`**: at the GRUB menu press `e`, append
    `init=/bin/bash` to the `linux` line, boot with `Ctrl+X`, then:
@@ -499,15 +505,15 @@ you are booting the installer again. If not, the installed kernel may lack the
 console setting — Part 2.1.
 
 **`--cli-install` cannot extract the installer.** Install `libarchive-tools`,
-then check paths with `bsdtar -tf your.iso | grep -iE 'vmlinuz|initrd'`.
+then check paths with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd'`.
 
 ---
 
 ## Daily checklist
 
-1. Attach the external drive; `cd` into this folder; run `./install-deps.sh --check` once.
-2. `./start-vm.sh` (headless) or `./start-vm.sh --gui` (window).
+1. Attach the external drive; `cd` into `portable-console-cell/`; run `./Scripts/install-deps.sh --check` once.
+2. `./Scripts/start-vm.sh` (headless) or `./Scripts/start-vm.sh --gui` (window).
 3. Inspect repo instruction files before running a program.
 4. Work only inside `/mnt/workspace`.
-5. For untrusted repositories: `./start-vm.sh --offline --ephemeral`.
+5. For untrusted repositories: `./Scripts/start-vm.sh --offline --ephemeral`.
 6. Quit with Ctrl+A, X; restore `clean-baseline` with `qemu-img` if needed.
