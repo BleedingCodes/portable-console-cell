@@ -280,6 +280,13 @@ Check your program's version — rule formats differ between major versions.
 
 Both can be used at the same time. During installation, the install flag wins.
 
+### Tip: Multiple terminals without SSH or `tmux`
+
+If you installed via `--cli-install` without a desktop environment, launching with `--gui` gives you multiple interactive shells at once:
+
+- **Terminal 1:** The serial console in your launching terminal.
+- **Terminal 2+:** The GTK window, which opens a direct CLI session (`tty1`). Use **Alt + Left/Right Arrow** inside the GTK window to switch between virtual consoles `tty1` through `tty6`.
+
 ---
 
 ## Part 4 — Isolation switches
