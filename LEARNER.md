@@ -15,15 +15,15 @@ services on the host and only one folder shared with the guest.**
 Think of the folder as a **cell**:
 
 - It is self-contained. Copy the folder to another drive and it still works.
-- It has one disk image (`*-guest.qcow2`) — the VM's hard drive.
+- It has one disk image (`Scripts/*-guest.qcow2`) — the VM's hard drive.
 - It has one shared directory (`workspace/`) — the only bridge to the host.
-- It has one launcher (`start-vm.sh`) — the only thing that starts the VM.
-- It has one configuration file (`vm.conf`) — the only place settings live.
+- It has one launcher (`Scripts/start-vm.sh`) — the only thing that starts the VM.
+- It has one configuration file (`Scripts/vm.conf`) — the only place settings live.
 - It has one console — either a terminal (serial) or a GTK window.
 
 There is **no management daemon**. When the launcher exits, nothing remains
-running except possibly a stale socket file, which the launcher cleans up on
-the next start.
+running except possibly a stale per-VM socket file (`Scripts/.virtiofsd-<VM_LABEL>.sock`),
+which the launcher cleans up on the next start.
 
 ### Vocabulary
 
@@ -46,29 +46,29 @@ the next start.
 
 ```
 portable-console-cell/
-├──Scripts/
-│   ├── start-vm.sh            # launcher (non-interactive)
-|   ├── configure.sh           # one-time setup wizard -> vm.conf
-│   ├── vm.conf                # plain-text configuration
-│   ├── install-deps.sh        # host dependency check/install
-│   ├── main-guest.qcow2       # created automatically (40 GB)
-│   └── .virtiofsd.sock        # temporary; removed on exit
-├── profiles/                  # example configs
+├── Scripts/
+│   ├── start-vm.sh                 # launcher (non-interactive)
+│   ├── configure.sh                # one-time setup wizard -> Scripts/vm.conf
+│   ├── vm.conf                     # plain-text configuration
+│   ├── install-deps.sh             # host dependency check/install
+│   ├── main-guest.qcow2            # created automatically (40 GB)
+│   └── .virtiofsd-main.sock        # temporary per-VM socket; removed on exit
+├── profiles/                       # example configs
 │   ├── default.conf
 │   ├── terminal-app.conf
 │   ├── desktop-app.conf
 │   └── throwaway.conf
 ├── ISO/
-│   └──debian-13-netinst.iso   # you download this (not included)
-├── README.md                  # this manual
-├── LEARNER.md                 # learning and maintenance guide
-├── TESTING.md                 # verification checklist
-├── workspace/                 # the ONLY folder shared with the guest
-└── installer/                # extracted kernel/initrd for --cli-install
+│   └── debian-13-netinst.iso       # you download this (not included)
+├── README.md                       # usage manual
+├── LEARNER.md                      # this learning and maintenance guide
+├── TESTING.md                      # verification checklist
+├── workspace/                      # the ONLY folder shared with the guest
+└── installer/                      # extracted kernel/initrd for --cli-install
 ```
 
-Rule of thumb: **never edit `start-vm.sh` for everyday changes**. Edit `vm.conf`
-or copy a profile.
+Rule of thumb: **never edit `Scripts/start-vm.sh` for everyday changes**. Edit
+`Scripts/vm.conf` or copy a profile.
 
 ---
 
@@ -77,24 +77,25 @@ or copy a profile.
 The launcher reads settings in this order, with later ones winning:
 
 ```
-defaults inside start-vm.sh
+defaults inside Scripts/start-vm.sh
         ↓
-vm.conf
+Scripts/vm.conf
         ↓
 profiles/<name>.conf   (only when you pass --profile NAME)
         ↓
 command-line flags
 ```
 
-Example: `vm.conf` says `RAM="3G"`, but `--profile throwaway` says `RAM="2G"`,
-and you add `--gui`. The result is 2 GB RAM and a GTK window.
+Example: `Scripts/vm.conf` says `RAM="4G"`, `--profile throwaway` sets
+`RAM="3G"` and `DISK_SIZE="20G"`, and you add `--gui`. The result is 3 GB RAM,
+a 20 GB disk (`Scripts/throwaway-guest.qcow2`), and a GTK window.
 
 Key settings:
 
 | Key | Meaning |
 |---|---|
-| `VM_LABEL` | Short name; derives the disk filename `<VM_LABEL>-guest.qcow2`. |
-| `RAM` | Guest memory, e.g. `3G`. |
+| `VM_LABEL` | Short name (`[a-zA-Z0-9_-]+`); derives disk `Scripts/<VM_LABEL>-guest.qcow2` and socket `Scripts/.virtiofsd-<VM_LABEL>.sock`. |
+| `RAM` | Guest memory, e.g. `3G`, `4G`. |
 | `CPUS` | Virtual CPU count. |
 | `DISK_SIZE` | Size when a **new** disk is created. Does not resize an existing disk. |
 | `DEFAULT_DISPLAY_MODE` | `headless` or `gui`. |
@@ -103,7 +104,7 @@ Key settings:
 | `ISO_KERNEL_PATH` / `ISO_INITRD_PATH` | Override installer paths for unusual ISOs. |
 | `ISO_APPEND` | Kernel parameters. The part after `---` is copied into the installed system. |
 
-The VirtioFS tag is deliberately **fixed at `cell_share`** inside `start-vm.sh`.
+The VirtioFS tag is deliberately **fixed at `cell_share`** inside `Scripts/start-vm.sh`.
 It is not a setting. This is intentional: every guest uses the same fstab line,
 so cloning a VM never requires editing the guest.
 
@@ -111,18 +112,21 @@ so cloning a VM never requires editing the guest.
 
 ## 4. First-time setup, step by step
 
+All host commands below assume your current directory is the root
+`portable-console-cell/` folder.
+
 ### Step A — prepare the host
 
 ```bash
 sudo apt update
-sudo apt install -y qemu-system-x86 qemu-utils virtiofsd acl
+sudo apt install -y qemu-system-x86 qemu-utils virtiofsd libarchive-tools acl
 sudo usermod -aG kvm "$USER"
 ```
 
-Log out and back in. Verify `/dev/kvm` is readable. Run:
+Log out and back in. Verify `/dev/kvm` is readable and writable. Run:
 
 ```bash
-./install-deps.sh
+./Scripts/install-deps.sh
 ```
 
 This checks for `qemu-system-x86_64`, `qemu-img`, `virtiofsd`, and `bsdtar`.
@@ -130,22 +134,22 @@ On Debian/LMDE, `bsdtar` comes from `libarchive-tools`.
 
 ### Step B — choose settings
 
-Either run `./configure.sh` and answer the questions, or edit `vm.conf`
-directly. For a first VM, the defaults are fine.
+Either run `./Scripts/configure.sh` and answer the questions, or edit
+`Scripts/vm.conf` directly. For a first VM, the defaults are fine.
 
 ### Step C — install the guest OS
 
-Download a Debian 13 netinst ISO into the folder, then:
+Download a Debian 13 netinst ISO into the `ISO/` folder, then:
 
 ```bash
-./start-vm.sh --cli-install --iso ./debian-13-netinst.iso
+./Scripts/start-vm.sh --cli-install --iso ./ISO/debian-13-netinst.iso
 ```
 
 What happens internally:
 
-1. A sparse 40 GB qcow2 file is created if absent.
-2. `virtiofsd` starts with a Unix socket in this folder.
-3. The script extracts the installer kernel and initrd from the ISO.
+1. A sparse 40 GB qcow2 file (`Scripts/main-guest.qcow2`) is created if absent.
+2. `virtiofsd` starts with a per-VM Unix socket (`Scripts/.virtiofsd-main.sock`).
+3. The script extracts the installer kernel and initrd from the ISO into `installer/`.
 4. QEMU boots that kernel with `console=ttyS0,115200 text`.
 5. Because `ISO_APPEND` contains `--- console=ttyS0,115200n8`, the installed
    system will also get the serial setting in its GRUB configuration.
@@ -165,7 +169,7 @@ Ctrl+A, then X
 Then boot the installed system:
 
 ```bash
-./start-vm.sh
+./Scripts/start-vm.sh
 ```
 
 If you leave `--iso` in the command, you boot the installer again.
@@ -204,8 +208,7 @@ Three ways to repair it, and what each one is doing:
    needs to run:
    ```bash
    sudo apt install libguestfs-tools
-   sudo virt-customize -a <VM_LABEL>-guest.qcow2 \
-     --edit '/etc/fstab:s/cell-share/cell_share/'
+   sudo virt-customize -a Scripts/<VM_LABEL>-guest.qcow2      --edit '/etc/fstab:s/cell-share/cell_share/'
    ```
 2. **GRUB `init=/bin/bash`** — this boots the kernel straight into a root shell
    before systemd processes fstab. You remount `/` read/write, fix the line,
@@ -230,13 +233,16 @@ The methods differ only in how you reach `/etc/fstab` to change it.
 ## 5. Daily use loop
 
 1. Plug in the external drive.
-2. `cd` into the folder.
-3. `./start-vm.sh` for headless terminal access, or `--gui` for a window.
+2. `cd` into the `portable-console-cell/` folder.
+3. `./Scripts/start-vm.sh` for headless terminal access, or `--gui` for a window.
 4. Work inside `/mnt/workspace`.
 5. Quit with `Ctrl+A, X`.
 6. If something went wrong, revert to the baseline snapshot.
 
-Only one VM should run at a time. Each tool gets its own cloned folder.
+Each VM label gets its own disk and socket (`Scripts/<VM_LABEL>-guest.qcow2` and
+`Scripts/.virtiofsd-<VM_LABEL>.sock`). Never run two instances of the same
+`VM_LABEL` simultaneously; `start-vm.sh` checks `fuser` on the socket and exits
+if that VM label is already running.
 
 ---
 
@@ -246,13 +252,13 @@ A snapshot is a saved state of the disk image.
 
 ```bash
 # see existing snapshots
-qemu-img snapshot -l main-guest.qcow2
+qemu-img snapshot -l Scripts/main-guest.qcow2
 
 # save a clean baseline (VM must be shut down)
-qemu-img snapshot -c clean-baseline main-guest.qcow2
+qemu-img snapshot -c clean-baseline Scripts/main-guest.qcow2
 
 # revert to it
-qemu-img snapshot -a clean-baseline main-guest.qcow2
+qemu-img snapshot -a clean-baseline Scripts/main-guest.qcow2
 ```
 
 Important limits:
@@ -283,7 +289,7 @@ they are on the host.
 ### Combining them
 
 ```bash
-./start-vm.sh --offline --ephemeral
+./Scripts/start-vm.sh --offline --ephemeral
 ```
 
 This is the strictest mode for inspecting unfamiliar code.
@@ -315,18 +321,18 @@ This is the strictest mode for inspecting unfamiliar code.
 ### Routine checks (monthly or after updates)
 
 ```bash
-./install-deps.sh --check
-bash -n start-vm.sh
-bash -n configure.sh
-for f in vm.conf profiles/*.conf; do bash -n "$f"; done
-qemu-img snapshot -l main-guest.qcow2
+./Scripts/install-deps.sh --check
+bash -n Scripts/start-vm.sh
+bash -n Scripts/configure.sh
+for f in Scripts/vm.conf profiles/*.conf; do bash -n "$f"; done
+qemu-img snapshot -l Scripts/main-guest.qcow2
 df -h .                      # external drive free space
 ```
 
 ### After a host OS upgrade
 
-- Re-run `./install-deps.sh --check`.
-- Verify `/dev/kvm` access.
+- Re-run `./Scripts/install-deps.sh --check`.
+- Verify `/dev/kvm` read/write access.
 - If the host moves `virtiofsd`, the launcher already checks common paths.
 
 ### After a guest OS upgrade
@@ -337,16 +343,16 @@ df -h .                      # external drive free space
 
 ### When a profile changes
 
-Profiles can override `vm.conf`. If a VM behaves unexpectedly, check:
+Profiles can override `Scripts/vm.conf`. If a VM behaves unexpectedly, check:
 
 ```bash
-grep -nE 'RAM|CPUS|DISK_SIZE|DEFAULT_' vm.conf profiles/*.conf
+grep -nE 'RAM|CPUS|DISK_SIZE|DEFAULT_' Scripts/vm.conf profiles/*.conf
 ```
 
 ### Backing up
 
-Copy the entire folder, including `vm.conf`, `profiles/`, scripts, docs, and
-the disk image, to your private repo or another drive. The folder is
+Copy the entire folder, including `Scripts/vm.conf`, `profiles/`, scripts, docs,
+and the disk image, to your private repo or another drive. The folder is
 self-contained; there are no hidden host dependencies beyond installed QEMU
 tools.
 
@@ -356,12 +362,12 @@ tools.
 
 Work from the outside in:
 
-1. **Host tools** — `./install-deps.sh --check`.
-2. **Config** — inspect `vm.conf` and any active profile.
-3. **Launch** — run `./start-vm.sh` and read the first log lines.
-4. **Installer** — if ISO extraction fails, use `bsdtar -tf your.iso | grep -iE 'vmlinuz|initrd'`.
-5. **Guest boot** — capture output: `./start-vm.sh 2>&1 | tee boot.log`.
-6. **Shared folder** — check `ls -l .virtiofsd.sock` while running and the fstab
+1. **Host tools & KVM** — `./Scripts/install-deps.sh --check` (ensures `/dev/kvm` is both readable and writable).
+2. **Config** — inspect `Scripts/vm.conf` and any active profile.
+3. **Launch** — run `./Scripts/start-vm.sh` and read the first log lines.
+4. **Installer** — if ISO extraction fails, use `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd'`.
+5. **Guest boot** — capture output: `./Scripts/start-vm.sh 2>&1 | tee boot.log`.
+6. **Shared folder** — check `ls -l Scripts/.virtiofsd-<VM_LABEL>.sock` while running and the fstab
    line inside the guest. It must be exactly `cell_share` with `nofail`; verify
    with `sudo mount -a && echo MOUNT_OK`.
 7. **Network** — `--offline` removes the NIC; NAT otherwise allows outbound only.
@@ -372,12 +378,13 @@ Common symptoms:
 
 | Symptom | Likely cause |
 |---|---|
-| "tool missing" although installed | Binary in `/usr/libexec`; launcher now detects it |
+| "tool missing" although installed | Binary in `/usr/libexec`; launcher detects it automatically |
+| `/dev/kvm is not accessible` | User lacks read/write access to `/dev/kvm`; run `sudo usermod -aG kvm "$USER"` and re-login |
 | `bsdtar` package not found | Use `libarchive-tools` on Debian/LMDE |
 | No kernel/initrd found | ISO layout differs; check with `bsdtar -tf` |
 | GRUB then silence after "Loading initial ramdisk" | Installed kernel lacks `console=ttyS0`; see README Part 2.1 |
 | Installer repeats after completion | You rebooted with `--iso` still attached |
-| Socket file left in folder | Interrupted shell; launcher removes stale sockets at startup |
+| `Another VM (...) is already using ...` | That `VM_LABEL` is already running; shut it down first |
 | `virtio-fs: tag <...> not found` | fstab tag typo; must be `cell_share` with an underscore |
 | `Failed to mount mnt-workspace.mount` / emergency mode | Wrong fstab tag; `nofail` turns this into a warning |
 | Recovery mode says root account locked | No root password set; use offline edit or GRUB `init=/bin/bash` |
@@ -387,17 +394,13 @@ Common symptoms:
 
 ## 11. Exercises
 
-1. Change `RAM` in `vm.conf` from `3G` to `4G`; boot once and observe.
-2. Clone the folder, rename it, switch `--profile throwaway`, and confirm the
-   disk filename changes to `throwaway-guest.qcow2`.
-3. Create a file in `workspace/` on the host and read it in the guest at
-   `/mnt/workspace`.
+1. Change `RAM` in `Scripts/vm.conf` from `4G` to `3G`; boot once and observe.
+2. Clone the folder, rename it, install an OS with `--profile throwaway --iso ./ISO/debian-13-netinst.iso --cli-install`, and confirm the disk filename is `Scripts/throwaway-guest.qcow2`.
+3. Create a file in `workspace/` on the host and read it in the guest at `/mnt/workspace`.
 4. Boot with `--offline` and confirm no network device exists in the guest.
-5. Boot with `--ephemeral`, create a file in the guest home, quit, restart, and
-   confirm the file is gone but a file in `workspace/` remains.
+5. Boot with `--ephemeral`, create a file in the guest home, quit, restart, and confirm the file is gone but a file in `workspace/` remains.
 6. Take a snapshot, make a change, revert, and verify the change disappeared.
-7. Break `ISO_KERNEL_PATH` deliberately on a test ISO, read the error, and fix
-   it using the paths printed by the launcher.
+7. Break `ISO_KERNEL_PATH` deliberately on a test ISO, read the error, and fix it using the paths printed by the launcher.
 8. Restore the whole folder from your private repo to a new drive and boot it.
 
 ---
@@ -422,4 +425,4 @@ Common symptoms:
 4. Keep it recoverable: baseline snapshots and a private copy of these files.
 5. Keep it isolated: one program per VM, one shared folder, credentials on host.
 
-When in doubt, read `start-vm.sh` — it is the actual definition of the system.
+When in doubt, read `Scripts/start-vm.sh` — it is the actual definition of the system.
