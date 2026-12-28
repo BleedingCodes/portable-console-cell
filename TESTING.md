@@ -1,12 +1,14 @@
 # VM verification before daily use
 
-This is a test plan for the pure-QEMU VM workflow in `Projects/portable-console-cell/`.
-Run tests on a **throwaway clone** of the folder, not on your daily VM.
+This is a test plan for the pure-QEMU VM workflow in `portable-console-cell/`.
+Run tests on a **throwaway clone** of the folder, not on your daily VM. All
+commands below assume your working directory is the root `portable-console-cell/`
+folder.
 
 ## 1. ISOs to test
 
 Download from official sources, verify checksums, and keep each ISO inside the
-test VM folder. Test one at a time.
+`ISO/` subfolder of the test VM folder. Test one at a time.
 
 | ISO | Why test it | Expected `--cli-install` result |
 |---|---|---|
@@ -25,7 +27,7 @@ kernel/initrd. A CLI failure is an ISO-layout issue, not a broken VM.
 Inspect paths without sudo:
 
 ```bash
-bsdtar -tf your.iso | grep -iE 'vmlinuz|initrd|initramfs'
+bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'
 ```
 
 On Debian/LMDE, `bsdtar` comes from the package **`libarchive-tools`**
@@ -35,14 +37,16 @@ On Debian/LMDE, `bsdtar` comes from the package **`libarchive-tools`**
 Verify a Debian download:
 
 ```bash
+cd ISO
 curl -fsSLO https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
+cd ..
 ```
 
 ## 2. Expanded trust checklist
 
 ### Host readiness
-- `./install-deps.sh --check` → all four tools present (and resolved paths shown).
+- `./Scripts/install-deps.sh --check` → all four tools present (and resolved paths shown), plus `/dev/kvm` readable and writable.
 - `ls -l /dev/kvm`; your user is in the `kvm` group (re-login after `usermod`).
 
 ### Installation matrix
@@ -62,7 +66,7 @@ sha256sum --ignore-missing -c SHA256SUMS
   confirm `nofail` prevents emergency mode on reboot.
 
 ### Interfaces
-- `--headless`: login prompt in the terminal; **Ctrl+A, X** quits QEMU and cleans up `virtiofsd`.
+- `--headless`: login prompt in the terminal; **Ctrl+A, X** quits QEMU and cleans up `virtiofsd` and `Scripts/.virtiofsd-<VM_LABEL>.sock`.
 - `--gui`: GTK window opens, and the serial terminal remains usable at the same time.
 
 ### Isolation switches
@@ -70,27 +74,30 @@ sha256sum --ignore-missing -c SHA256SUMS
 - `--offline`: same `curl` fails; `ip link` shows no NIC.
 - `--ephemeral`: create a file in the guest home, exit, relaunch → file is gone; create one in `/mnt/workspace` → it survives.
 
-### Config, profiles and the fixed tag
-- `./start-vm.sh --profile throwaway` → creates `throwaway-guest.qcow2`, tag stays `cell_share`, offline + ephemeral on.
-- Put `SHARE_TAG="legacy_tag"` in `vm.conf`, run again → QEMU still advertises `cell_share`.
+### Config, profiles, validation, and the fixed tag
+- `./Scripts/start-vm.sh --profile throwaway` → loads `profiles/throwaway.conf`, creates `Scripts/throwaway-guest.qcow2` and `Scripts/.virtiofsd-throwaway.sock`, tag stays `cell_share`, offline + ephemeral on. (Note: install an OS onto `throwaway-guest.qcow2` or copy an existing installed `.qcow2` before booting without `--iso`.)
+- Put `SHARE_TAG="legacy_tag"` in `Scripts/vm.conf`, run again → QEMU still advertises `cell_share`.
+- Put `VM_LABEL="../bad"` in `Scripts/vm.conf` → launcher rejects it with `Invalid VM_LABEL`.
 - Flags beat profiles: a CLI flag overrides the profile default.
+- Missing flag values (`./Scripts/start-vm.sh --iso` or `--profile` with no argument) → prints a clear error message instead of a shell `shift` crash.
+- Duplicate launch guard: launching a second instance with the same `VM_LABEL` while running exits cleanly with `Another VM (...) is already using ...`.
 
 ### Snapshots and rebuild drill
-- After hardening: `qemu-img snapshot -c clean-baseline <VM_LABEL>-guest.qcow2`; make a change, `qemu-img snapshot -a clean-baseline`, verify it reverted.
+- After hardening: `qemu-img snapshot -c clean-baseline Scripts/<VM_LABEL>-guest.qcow2`; make a change, `qemu-img snapshot -a clean-baseline Scripts/<VM_LABEL>-guest.qcow2`, verify it reverted.
 - Delete the qcow2 and reinstall from scratch → Part 2.3 writes `cell_share` directly; no migration `sed` needed.
 
-### program and hardening
-- `terminal program --version` works; device-code `/connect` is approved from the **host** browser.
-- Hardening config is loaded (v1 uses `permission`, v2 uses `policies`).
+### Program and hardening
+- `<program> --version` works; device-code login is approved from the **host** browser.
+- Hardening config is loaded.
 - In a throwaway session, a denied action (e.g. `curl` through the program) is blocked or asks for approval.
-- Confirm no persistent service is listening after `terminal program service set disabled true` / standalone use.
+- Confirm no persistent service is listening on the host after exiting QEMU.
 
 ### Portability and recovery
 - Copy the whole folder to a second USB and boot there → no absolute paths break. Never let two copies share one `*-guest.qcow2`.
-- Restore the folder from the private repo to an empty drive → README, scripts, `vm.conf` and all four profiles are present.
+- Restore the folder from the private repo to an empty drive → README, scripts, `Scripts/vm.conf` and all four profiles are present.
 - Fstab repair drill: break the tag in a throwaway guest, reboot into emergency
   mode, confirm `Cannot open access to console, the root account is locked`,
-  then repair offline with `virt-customize` or via GRUB `init=/bin/bash` and
+  then repair offline with `virt-customize` (`sudo virt-customize -a Scripts/<VM_LABEL>-guest.qcow2 ...`) or via GRUB `init=/bin/bash` and
   verify a normal boot with `MOUNT_OK`.
 
 ### Limits to remember rather than test
