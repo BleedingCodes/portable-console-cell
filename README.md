@@ -438,7 +438,7 @@ headless VM.
 - No GUI installers — all setup is via terminal.
 - File transfer is only through `workspace/`.
 - No image viewing or screenshots without extra tools.
-- Clipboard integration is minimal.
+- Shared clipboard is disabled for isolation.
 - **Gain:** much smaller attack surface — no X11/Wayland, no SSH, no extra
   daemons, fewer packages, fewer resources.
 
