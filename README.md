@@ -286,8 +286,8 @@ If you installed via `--cli-install` without a desktop environment, launching wi
 
 - **Terminal 1:** The serial console in your launching terminal.
 - **Terminal 2+:** The GTK window, which opens a direct CLI session (`tty1`). Use **Alt + Left/Right Arrow** inside the GTK window to switch between virtual consoles `tty1` through `tty6`.
-  
 - **Input & clipboard isolation:** Clicking inside the GTK window captures your keyboard (press **Ctrl+Alt+G** to release input grab back to the host). Shared clipboard is intentionally disabled so an untrusted guest cannot read or inject data into your host clipboard.
+* **Exiting safely from TUI apps:** Exit full-screen terminal programs (such as `opencode`, `vim`, or `htop`) before closing the QEMU GTK window via the **X** button, or shut down cleanly (`sudo poweroff` or `Ctrl+A, X`). Force-closing the GTK window kills QEMU mid-session and leaves TUI mouse-tracking codes (`35;...M`) printing in your host terminal.
 
 ---
 
@@ -477,6 +477,8 @@ on `/dev/kvm`. Run `sudo usermod -aG kvm "$USER"`, then log out and back in.
 Capture output with `./Scripts/start-vm.sh 2>&1 | tee boot.log`.
 
 **Cannot quit serial session.** Ctrl+A, release, then X.
+
+**Host terminal floods with `35;...M` or `[<...M` characters after closing QEMU.** A full-screen TUI inside the guest enabled mouse tracking and QEMU was force-closed (e.g., via the GTK window's **X** button) before the app could reset the terminal. Run `reset` (or use **Terminal → Reset** in your terminal emulator's menu; press `Ctrl+J` before and after `stty sane` if `Enter` is unresponsive).
 
 **`mount -t virtiofs cell_share /mnt/workspace` fails.** Check
 `ls -l Scripts/.virtiofsd-<VM_LABEL>.sock` while running, and that the external
