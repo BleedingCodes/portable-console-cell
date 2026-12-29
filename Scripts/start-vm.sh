@@ -53,7 +53,8 @@ ISO_KERNEL_PATH=""
 ISO_INITRD_PATH=""
 # Params before "---" are for the installer; after "---" are copied into the
 # installed system's GRUB config by Debian's installer. Keep console in both.
-ISO_APPEND="console=ttyS0,115200 text --- console=ttyS0,115200n8"
+DEFAULT_ISO_APPEND="console=ttyS0,115200 text --- console=ttyS0,115200n8"
+ISO_APPEND="$DEFAULT_ISO_APPEND"
 DEFAULT_DISPLAY_MODE="headless"
 DEFAULT_OFFLINE=0
 DEFAULT_EPHEMERAL=0
@@ -254,7 +255,10 @@ if [ -n "$ISO_PATH" ]; then
             "install.amd/vmlinuz:install.amd/initrd.gz"           # Debian 13 (trixie)
             "install.amd64/vmlinuz:install.amd64/initrd.gz"       # Debian 12 and older
             "install/vmlinuz:install/initrd.gz"                   # Ubuntu / some Mint ISOs
-            "casper/vmlinuz:casper/initrd"                       # Ubuntu / Mint live ISOs
+            "casper/vmlinuz:casper/initrd.lz"                     # Linux Mint / Ubuntu live ISOs (.lz)
+            "casper/vmlinuz:casper/initrd"                        # Ubuntu / Mint live ISOs
+            "live/vmlinuz:live/initrd.lz"                         # LMDE / Debian live ISOs (.lz)
+            "live/vmlinuz:live/initrd.img"                        # Debian live ISOs (.img)
             "arch/x86_64/boot/vmlinuz-linux:arch/x86_64/boot/initramfs-linux.img"
         )
         if [ -n "$ISO_KERNEL_PATH" ] || [ -n "$ISO_INITRD_PATH" ]; then
@@ -274,6 +278,7 @@ if [ -n "$ISO_PATH" ]; then
             sudo mount -o loop,ro "$ISO_PATH" "$ISO_MOUNT_DIR"
         fi
 
+        FOUND_LAYOUT=""
         for pair in "${CANDIDATES[@]}"; do
             k="${pair%%:*}"
             i="${pair##*:}"
@@ -297,6 +302,7 @@ if [ -n "$ISO_PATH" ]; then
                 fi
             fi
             if [ "$ok" -eq 1 ]; then
+                FOUND_LAYOUT="$k"
                 log "Found ISO layout: $k + $i"
                 break
             fi
@@ -336,6 +342,24 @@ if [ -n "$ISO_PATH" ]; then
             fi
             die "See the paths above and set them in vm.conf."
         fi
+        # Live desktop ISOs (Mint casper, LMDE/Debian live) require boot=casper or
+        # boot=live to mount their squashfs root filesystem when booted directly.
+        # Casper also requires username=mint (otherwise no live user is created).
+        if [ "$ISO_APPEND" = "$DEFAULT_ISO_APPEND" ]; then
+            case "$FOUND_LAYOUT" in
+                casper/*)
+                    ISO_APPEND="boot=casper username=mint hostname=mint console=ttyS0,115200"
+                    log "Auto-detected casper live ISO: using ISO_APPEND=\"$ISO_APPEND\""
+                    log "NOTE: Desktop live ISOs have no CLI installer (use --gui-install to install; live login is 'mint' with blank password)."
+                    ;;
+                live/*)
+                    ISO_APPEND="boot=live components console=ttyS0,115200"
+                    log "Auto-detected live-boot ISO: using ISO_APPEND=\"$ISO_APPEND\""
+                    log "NOTE: Desktop live ISOs have no CLI installer (use --gui-install to install; live login is 'mint' with blank password)."
+                    ;;
+            esac
+        fi
+
         KERNEL_ARGS=(-kernel "$VMLINUZ" -initrd "$INITRD" -append "$ISO_APPEND")
     fi
 fi
