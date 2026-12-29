@@ -1,5 +1,6 @@
 # portable-console-cell — an isolated console VM
-
+> Distros Arch, Fedora, or openSUSE, are yet to be tested.
+> tested on debian/Ubuntu via Debian 13 netinst, Linux Mint and LMDE
 # *DISCLOSURE: MADE WITH AI*
 
 This folder builds **one self-contained virtual machine** for trying a program
