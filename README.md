@@ -381,8 +381,9 @@ Profiles: `default`, `terminal-app`, `desktop-app`, `throwaway`. Use
 ```
 install.amd/vmlinuz   + install.amd/initrd.gz       # Debian 13
 install.amd64/vmlinuz + install.amd64/initrd.gz     # Debian 12 and older
-install/vmlinuz       + install/initrd.gz           # Ubuntu / Mint installers
-casper/vmlinuz        + casper/initrd               # Ubuntu / Mint live ISOs
+install/vmlinuz       + install/initrd.gz           # Ubuntu / Mint netboot installers
+casper/vmlinuz        + casper/initrd.lz            # Linux Mint / Ubuntu live ISOs
+live/vmlinuz          + live/initrd.lz              # LMDE / Debian live ISOs
 arch/x86_64/boot/vmlinuz-linux
    + arch/x86_64/boot/initramfs-linux.img           # Arch
 ```
@@ -396,6 +397,17 @@ ISO_APPEND="console=ttyS0,115200 text --- console=ttyS0,115200n8"
 ```
 
 Inspect with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
+
+### Note on Desktop Live ISOs (Linux Mint, LMDE, Ubuntu Desktop)
+
+* **Use `--gui-install` for installation:** Desktop Live ISOs do **not** include a text-mode (CLI) installer—they only ship with graphical installers (Ubiquity or Calamares). To install Mint or LMDE onto the VM disk, run `--gui-install` once, complete the desktop setup, and then configure serial console output inside the guest (see **Part 2.1**) if you want to run `--headless` daily.
+* **How far `--cli-install` gets:** `--cli-install` is designed for dedicated text installers (like Debian `netinst` or Ubuntu Server). On Mint or LMDE Live ISOs, it will only boot you into a **live serial shell**, not an installer:
+  1. `start-vm.sh` auto-detects `casper/initrd.lz` (Mint) and `live/initrd.lz` (LMDE) and supplies the required live-boot flags when `ISO_APPEND` is left at its default. If overriding `ISO_APPEND` in `Scripts/vm.conf`, you must pass:
+     * **Linux Mint:** `ISO_APPEND="boot=casper username=mint hostname=mint console=ttyS0,115200"`
+     * **LMDE:** `ISO_APPEND="boot=live components console=ttyS0,115200"`
+  2. **Important login caveat:** On Linux Mint, booting with `boot=casper` alone (without `username=mint`) creates **no user account at all**, leaving you at a `login:` prompt where no username or password will work. When `username=mint` is passed (or on LMDE by default), log in at the serial `login:` prompt with username **`mint`** and an **empty password** (press Enter), then run `sudo -i` for root.
+  3. From there, you have a working live root shell (useful for manual disk partitioning, `debootstrap`, or rescue tasks), **but you cannot launch the Mint/LMDE installer** without a graphical display.
+```
 
 ---
 
