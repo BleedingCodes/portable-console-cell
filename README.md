@@ -407,7 +407,6 @@ Inspect with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
      * **LMDE:** `ISO_APPEND="boot=live components console=ttyS0,115200"`
   2. **Important login caveat:** On Linux Mint, booting with `boot=casper` alone (without `username=mint`) creates **no user account at all**, leaving you at a `login:` prompt where no username or password will work. When `username=mint` is passed (or on LMDE by default), log in at the serial `login:` prompt with username **`mint`** and an **empty password** (press Enter), then run `sudo -i` for root.
   3. From there, you have a working live root shell (useful for manual disk partitioning, `debootstrap`, or rescue tasks), **but you cannot launch the Mint/LMDE installer** without a graphical display.
-```
 
 ---
 
