@@ -113,6 +113,12 @@ sudo usermod -aG kvm "$USER"
 
 Log out and back in so your user has read and write access to `/dev/kvm` without sudo.
 
+Make the Bash scripts executable:
+
+```bash
+chmod +x ./Scripts/*.sh
+```
+
 Check tools:
 
 ```bash
