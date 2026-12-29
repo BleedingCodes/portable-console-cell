@@ -1,5 +1,7 @@
 # portable-console-cell — an isolated console VM
 
+# *DISCLOSURE: MADE WITH AI*
+
 This folder builds **one self-contained virtual machine** for trying a program
 in isolation. The example is a terminal program, but the same pattern works for
 a desktop application or a throwaway experiment.
@@ -531,3 +533,8 @@ then check paths with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd'`.
 4. Work only inside `/mnt/workspace`.
 5. For untrusted repositories: `./Scripts/start-vm.sh --offline --ephemeral`.
 6. Quit with Ctrl+A, X; restore `clean-baseline` with `qemu-img` if needed.
+
+---
+Copyright (c) 2026 Michael Rivera
+
+
