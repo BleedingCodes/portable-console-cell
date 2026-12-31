@@ -58,6 +58,8 @@ ISO_APPEND="$DEFAULT_ISO_APPEND"
 DEFAULT_DISPLAY_MODE="headless"
 DEFAULT_OFFLINE=0
 DEFAULT_EPHEMERAL=0
+DEFAULT_RO_SHARE=0
+RO_SHARE=""
 
 BASE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -107,6 +109,8 @@ Options:
   --offline         Remove the virtual NIC (-nic none): full air-gap.
   --ephemeral       Throwaway session (-snapshot): guest disk changes are
                     discarded on exit; files in workspace/ still persist.
+  --ro-share        Export workspace/ read-only to the guest (virtiofsd --readonly).
+                    Guest can read /mnt/workspace but cannot write to it.
   --profile NAME    Load profiles/NAME.conf, overriding vm.conf.
   -h, --help        Show this help.
 
@@ -136,6 +140,7 @@ while [ $# -gt 0 ]; do
         --offline)    OFFLINE=1; shift ;;
         --ephemeral)  EPHEMERAL=1; shift ;;
         --profile)    [ $# -ge 2 ] || die "--profile requires a name"; PROFILE_NAME="$2"; shift 2 ;;
+        --ro-share)   RO_SHARE=1; shift ;;
         -h|--help)    usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
     esac
@@ -156,6 +161,7 @@ fi
 if [ -z "$DISPLAY_MODE" ]; then DISPLAY_MODE="${DEFAULT_DISPLAY_MODE:-headless}"; fi
 if [ -z "$OFFLINE" ]; then OFFLINE="${DEFAULT_OFFLINE:-0}"; fi
 if [ -z "$EPHEMERAL" ]; then EPHEMERAL="${DEFAULT_EPHEMERAL:-0}"; fi
+if [ -z "$RO_SHARE" ]; then RO_SHARE="${DEFAULT_RO_SHARE:-0}"; fi
 
 # Constant VirtioFS tag. Set AFTER config/profile sourcing so no stale
 # SHARE_TAG line can override it. Every guest fstab uses the same tag:
@@ -379,6 +385,8 @@ else
     log "Interface: headless serial console (Ctrl+A then X to quit QEMU)"
 fi
 
+PORT_ARGS=(-parallel none)
+
 # ------------------ network / ephemeral switches ---------------------------
 NET_ARGS=(-nic user,model=virtio-net-pci)
 if [ "$OFFLINE" -eq 1 ]; then
@@ -393,11 +401,17 @@ fi
 
 # ------------------ virtiofsd (manual, no daemon) --------------------------
 log "Starting virtiofsd, sharing ONLY: $SHARED_DIR (tag: $SHARE_TAG)"
-"$VIRTIOFSD_BIN" \
-    --socket-path="$SOCK_PATH" \
-    --shared-dir="$SHARED_DIR" \
-    --cache=auto &
-VIRTIOFSD_PID=$!
+VIRTIOFSD_ARGS=(
+    "--socket-path=$SOCK_PATH"
+    "--shared-dir=$SHARED_DIR"
+    "--cache=auto"
+    "--sandbox=namespace"
+)
+if [ "$RO_SHARE" -eq 1 ]; then
+    VIRTIOFSD_ARGS+=(--readonly)
+    log "RO-SHARE: workspace/ exported read-only (guest writes will fail)"
+fi
+"$VIRTIOFSD_BIN" "${VIRTIOFSD_ARGS[@]}" &
 
 for _ in $(seq 1 30); do
     [ -S "$SOCK_PATH" ] && break
@@ -428,3 +442,4 @@ qemu-system-x86_64 \
     "${BOOT_ARGS[@]}" \
     "${KERNEL_ARGS[@]}" \
     "${DISPLAY_ARGS[@]}"
+    "${PORT_ARGS[@]}"
