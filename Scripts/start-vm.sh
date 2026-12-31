@@ -412,7 +412,7 @@ if [ "$RO_SHARE" -eq 1 ]; then
     log "RO-SHARE: workspace/ exported read-only (guest writes will fail)"
 fi
 "$VIRTIOFSD_BIN" "${VIRTIOFSD_ARGS[@]}" &
-
+VIRTIOFSD_PID=$!
 for _ in $(seq 1 30); do
     [ -S "$SOCK_PATH" ] && break
     kill -0 "$VIRTIOFSD_PID" 2>/dev/null || die "virtiofsd exited unexpectedly before creating $SOCK_PATH"
@@ -441,5 +441,6 @@ qemu-system-x86_64 \
     "${CDROM_ARGS[@]}" \
     "${BOOT_ARGS[@]}" \
     "${KERNEL_ARGS[@]}" \
-    "${DISPLAY_ARGS[@]}"
-    "${PORT_ARGS[@]}"
+    "${PORT_ARGS[@]}" \
+    "${DISPLAY_ARGS[@]}" 
+    
