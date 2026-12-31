@@ -68,13 +68,16 @@ cd ..
 ### Interfaces
 - `--headless`: login prompt in the terminal; **Ctrl+A, X** quits QEMU and cleans up `virtiofsd` and `Scripts/.virtiofsd-<VM_LABEL>.sock`.
 - `--gui`: GTK window opens, and the serial terminal remains usable at the same time.
-  - On a CLI-only guest (installed via `--cli-install` with no desktop environment): confirm the GTK window opens to a CLI login (`tty1`), **Alt + Left/Right Arrow** cycles through `tty1`–`tty6`, and both the serial terminal and GTK TTYs can run independent sessions simultaneously.
+- On a CLI-only guest (installed via `--cli-install` with no desktop environment): confirm the GTK window opens to a CLI login (`tty1`), **Alt + Left/Right Arrow** cycles through `tty1`–`tty6`, and both the serial terminal and GTK TTYs can run independent sessions simultaneously.
+- GTK window has one tab (`-parallel none`); `Ctrl+Alt+2` does nothing, `Ctrl+Alt+1` returns to the display.
+- Use `QEMU-GTK-CHEAT-SHEET.md` §5 for the full 2-terminal verification checklist.
 
 
 ### Isolation switches
 - Normal run: `curl -I https://deb.debian.org` works from the guest.
 - `--offline`: same `curl` fails; `ip link` shows no NIC.
 - `--ephemeral`: create a file in the guest home, exit, relaunch → file is gone; create one in `/mnt/workspace` → it survives.
+- `--ro-share`: `touch /mnt/workspace/ro-test` in the guest fails with `Read-only file system`; reading files in `/mnt/workspace` still works. Relaunch without `--ro-share` and the same `touch` succeeds (write access preserved by default).
 
 ### Config, profiles, validation, and the fixed tag
 - `./Scripts/start-vm.sh --profile throwaway` → loads `profiles/throwaway.conf`, creates `Scripts/throwaway-guest.qcow2` and `Scripts/.virtiofsd-throwaway.sock`, tag stays `cell_share`, offline + ephemeral on. (Note: install an OS onto `throwaway-guest.qcow2` or copy an existing installed `.qcow2` before booting without `--iso`.)
