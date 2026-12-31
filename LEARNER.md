@@ -236,6 +236,7 @@ The methods differ only in how you reach `/etc/fstab` to change it.
 2. `cd` into the `portable-console-cell/` folder.
 3. `./Scripts/start-vm.sh` for headless terminal access, or `--gui` for a window.
    > **Tip (Multiple terminals without SSH or `tmux`):** If you installed via `--cli-install` without a desktop environment, launching with `--gui` opens **two** usable console interfaces at once: your launching terminal stays attached to the serial console, while the GTK window opens a direct CLI session (`tty1`). Inside the GTK window, press **Alt + Left/Right Arrow** to switch between virtual consoles `tty1` through `tty6`.
+   > See QEMU-GTK-CHEAT-SHEET.md for the full GTK shortcut map and 2nd-window test checklist.
 4. Work inside `/mnt/workspace`.
 5. Quit with `Ctrl+A, X`.
 6. If something went wrong, revert to the baseline snapshot.
@@ -287,10 +288,14 @@ exit. The pre-installed system and configuration remain; new packages, changes,
 and any malware vanish when you quit. Files in `workspace/` survive because
 they are on the host.
 
+### `--ro-share`
+
+`virtiofsd --readonly` enforces read-only on the *host* side (guest root cannot remount it writable), that it is opt-in, and that default remains RW.
+
 ### Combining them
 
 ```bash
-./Scripts/start-vm.sh --offline --ephemeral
+./Scripts/start-vm.sh --offline --ephemeral --ro-share
 ```
 
 This is the strictest mode for inspecting unfamiliar code.
