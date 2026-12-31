@@ -64,7 +64,8 @@ portable-console-cell/
 ├── LEARNER.md                      # this learning and maintenance guide
 ├── TESTING.md                      # verification checklist
 ├── workspace/                      # the ONLY folder shared with the guest
-└── installer/                      # extracted kernel/initrd for --cli-install
+├── installer/                      # extracted kernel/initrd for --cli-install
+└── QEMU-GTK-CHEAT-SHEET.md     # GTK shortcuts, scrollback map, 2-terminal test checklist
 ```
 
 Rule of thumb: **never edit `Scripts/start-vm.sh` for everyday changes**. Edit
