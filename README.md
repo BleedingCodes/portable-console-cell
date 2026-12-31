@@ -31,6 +31,7 @@ Run these commands from the root `portable-console-cell/` directory:
 ./Scripts/start-vm.sh                                             # daily: headless serial console
 ./Scripts/start-vm.sh --gui                                       # daily: GTK window
 ./Scripts/start-vm.sh --offline --ephemeral                       # air-gapped throwaway session
+./Scripts/start-vm.sh --gui --ro-share                            # read-only workspace inspection
 sudo virsh ...                                                    # NOT USED: this project has no libvirt
 ```
 
@@ -96,6 +97,7 @@ portable-console-cell/
 | `README.md` | Usage reference. |
 | `LEARNER.md` | Fundamentals, maintenance, and exercises. |
 | `TESTING.md` | Test matrix and trust checklist. |
+| `QEMU-GTK-CHEAT-SHEET.md` | GTK-window shortcuts, fullscreen/grab escapes, scrollback map, and 2-terminal test checklist. |
 
 Settings resolve in this order (**later wins**):
 
@@ -146,6 +148,7 @@ script read the ISO directly, avoiding `sudo mount -o loop,ro`.
 | `--offline` | Remove the virtual NIC (`-nic none`): full air-gap. |
 | `--ephemeral` | Throwaway session (`-snapshot`): guest disk changes vanish on exit; `workspace/` still persists. |
 | `--profile NAME` | Load `profiles/NAME.conf`, overriding `Scripts/vm.conf` (flags still win). |
+| `--ro-share` | Export `workspace/` read-only via `virtiofsd --readonly`: guest can read `/mnt/workspace` but cannot write. Default is read-write. |
 | `-h`, `--help` | Show help. |
 
 When `--iso` is used, the install mode decides the interface for that run.
@@ -297,7 +300,11 @@ If you installed via `--cli-install` without a desktop environment, launching wi
 - **Terminal 1:** The serial console in your launching terminal.
 - **Terminal 2+:** The GTK window, which opens a direct CLI session (`tty1`). Use **Alt + Left/Right Arrow** inside the GTK window to switch between virtual consoles `tty1` through `tty6`.
 - **Input & clipboard isolation:** Clicking inside the GTK window captures your keyboard (press **Ctrl+Alt+G** to release input grab back to the host). Shared clipboard is intentionally disabled so an untrusted guest cannot read or inject data into your host clipboard.
-* **Exiting safely from TUI apps:** Exit full-screen terminal programs (such as `opencode`, `vim`, or `htop`) before closing the QEMU GTK window via the **X** button, or shut down cleanly (`sudo poweroff` or `Ctrl+A, X`). Force-closing the GTK window kills QEMU mid-session and leaves TUI mouse-tracking codes (`35;...M`) printing in your host terminal.
+- **Exiting safely from TUI apps:** Exit full-screen terminal programs (such as `opencode`, `vim`, or `htop`) before closing the QEMU GTK window via the **X** button, or shut down cleanly (`sudo poweroff` or `Ctrl+A, X`). Force-closing the GTK window kills QEMU mid-session and leaves TUI mouse-tracking codes (`35;...M`) printing in your host terminal.
+- **Fullscreen & shortcuts:** **Ctrl+Alt+F** toggles QEMU fullscreen; **Ctrl+Alt+M** restores the menubar if a desktop steals `Ctrl+Alt+…`. `-parallel none` removes the unused `parallel0` tab, so the GTK window has one display tab and **Ctrl+Alt+2** does nothing — the QEMU monitor is on Terminal 1 via `Ctrl+A, c`. Debian 13's `tty1`–`tty6` have no kernel scrollback; use `tmux` there or scroll Terminal 1 with your host terminal emulator.
+- **Full key map & 2nd-window test checklist:** see [QEMU GTK cheat sheet](QEMU-GTK-CHEAT-SHEET.md).
+
+Note that `workspace/` stays read-write by default for convenience, and `--ro-share` is the opt-in server-side read-only switch for inspecting untrusted code.
 
 ---
 
@@ -500,6 +507,10 @@ Capture output with `./Scripts/start-vm.sh 2>&1 | tee boot.log`.
 **Cannot quit serial session.** Ctrl+A, release, then X.
 
 **Host terminal floods with `35;...M` or `[<...M` characters after closing QEMU.** A full-screen TUI inside the guest enabled mouse tracking and QEMU was force-closed (e.g., via the GTK window's **X** button) before the app could reset the terminal. Run `reset` (or use **Terminal → Reset** in your terminal emulator's menu; press `Ctrl+J` before and after `stty sane` if `Enter` is unresponsive).
+
+**Keys trapped in fullscreen, mouse won't release, or no scrollback in the GTK window.** See [QEMU GTK cheat sheet](QEMU-GTK-CHEAT-SHEET.md) §3–§4 for the host-vs-guest key table, grab escapes, and scrollback options.
+
+**`touch /mnt/workspace/...` says "Read-only file system".** Expected when launched with `--ro-share`; relaunch without it to write files from the guest to the host share.
 
 **`mount -t virtiofs cell_share /mnt/workspace` fails.** Check
 `ls -l Scripts/.virtiofsd-<VM_LABEL>.sock` while running, and that the external
