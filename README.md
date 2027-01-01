@@ -1,7 +1,6 @@
 # portable-console-cell — an isolated console VM
-> Distros Arch, Fedora, or openSUSE, are yet to be tested.
-> 
-> Tested and working on Debian/Ubuntu via Debian 13 netinst, Linux Mint and LMDE
+> Tested and working on Debian/Ubuntu/Fedora via Debian 13 netinst, Linux Mint, LMDE, Fedora Workstation and Fedora Everything netinst.
+> Arch/openSUSE not yet tested.
 # *DISCLOSURE: MADE WITH AI*
 
 This folder builds **one self-contained virtual machine** for trying a program
@@ -394,8 +393,8 @@ install.amd64/vmlinuz + install.amd64/initrd.gz     # Debian 12 and older
 install/vmlinuz       + install/initrd.gz           # Ubuntu / Mint netboot installers
 casper/vmlinuz        + casper/initrd.lz            # Linux Mint / Ubuntu live ISOs
 live/vmlinuz          + live/initrd.lz              # LMDE / Debian live ISOs
-arch/x86_64/boot/vmlinuz-linux
-   + arch/x86_64/boot/initramfs-linux.img           # Arch
+images/pxeboot/vmlinuz + images/pxeboot/initrd.img  # Fedora Everything/netinst (Anaconda)
+arch/x86_64/boot/vmlinuz-linux + arch/x86_64/boot/initramfs-linux.img           # Arch
 ```
 
 Override in `Scripts/vm.conf` if needed:
@@ -404,6 +403,10 @@ Override in `Scripts/vm.conf` if needed:
 ISO_KERNEL_PATH="path/inside/iso/vmlinuz"
 ISO_INITRD_PATH="path/inside/iso/initrd.img"
 ISO_APPEND="console=ttyS0,115200 text --- console=ttyS0,115200n8"
+# Fedora Everything/netinst (if not auto-detected / for reference)
+ISO_KERNEL_PATH="images/pxeboot/vmlinuz"
+ISO_INITRD_PATH="images/pxeboot/initrd.img"
+ISO_APPEND="inst.text console=ttyS0,115200n8"
 ```
 
 Inspect with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
@@ -417,6 +420,7 @@ Inspect with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
      * **LMDE:** `ISO_APPEND="boot=live components console=ttyS0,115200"`
   2. **Important login caveat:** On Linux Mint, booting with `boot=casper` alone (without `username=mint`) creates **no user account at all**, leaving you at a `login:` prompt where no username or password will work. When `username=mint` is passed (or on LMDE by default), log in at the serial `login:` prompt with username **`mint`** and an **empty password** (press Enter), then run `sudo -i` for root.
   3. From there, you have a working live root shell (useful for manual disk partitioning, `debootstrap`, or rescue tasks), **but you cannot launch the Mint/LMDE installer** without a graphical display.
+* **Fedora Everything (netinst):** uses Anaconda pxeboot (`images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img`). It can be installed via `--cli-install` (serial/text) after the pxeboot layout is auto-detected or manually overridden; use `inst.text console=ttyS0,115200n8` for a clean serial text installer. Fedora Workstation is a Live GUI ISO — use `--gui-install` for that.
 
 ---
 
@@ -567,5 +571,4 @@ then check paths with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd'`.
 
 ---
 Copyright (c) 2026 Michael Rivera
-
 
