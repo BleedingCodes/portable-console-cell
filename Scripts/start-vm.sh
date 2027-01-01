@@ -371,7 +371,7 @@ if [ -n "$ISO_PATH" ]; then
                 arch/*)
                     ISO_APPEND="archisobasedir=arch archisodevice=/dev/sr0 console=ttyS0,115200"
                     log "Auto-detected Arch ISO: using ISO_APPEND=\"$ISO_APPEND\""
-                    log "NOTE: Arch ISO has no automatic installer — this boots the live Arch environment on serial; run 'archinstall' or follow the manual install guide."
+                    log "NOTE: Arch ISO has no automatic installer — this boots the live Arch environment on serial; log in as 'root' with an empty password, then run 'archinstall' or follow the manual install guide."
                     ;;
                 images/pxeboot/*)
                     ISO_APPEND="inst.text console=ttyS0,115200n8"
