@@ -74,7 +74,7 @@ portable-console-cell/
 │   ├── desktop-app.conf
 │   └── throwaway.conf
 ├── ISO/
-│   └── debian-13-netinst.iso       # you download this (not included)
+│   └── <x86_64-Linux>.iso          # you download this (not included)
 ├── README.md                       # this manual
 ├── LEARNER.md                      # learning and maintenance guide
 ├── TESTING.md                      # verification checklist
@@ -171,9 +171,7 @@ Download a x86_64 Linux architecture ISO into the `ISO/` folder:
 ./Scripts/start-vm.sh --cli-install --iso ./ISO/<Linux-x86_64-architecture>.iso
 ```
 
-The script extracts the installer kernel/initrd (Debian 13 uses
-`install.amd/vmlinuz` + `install.amd/initrd.gz`; Debian 12 and older use
-`install.amd64/...`) into `installer/` and boots with `console=ttyS0,115200 text`.
+The script extracts the installer kernel/initrd into `installer/` and boots with `console=ttyS0,115200 text`.
 The default `ISO_APPEND` also includes `--- console=ttyS0,115200n8`, which tells
 Debian's installer to copy the console setting into the **installed system's**
 GRUB config. That is what makes the installed VM usable headlessly.
@@ -186,11 +184,11 @@ GRUB config. That is what makes the installed VM usable headlessly.
 
 ## Part 2 — Guest setup (manual)
 
-These steps happen inside the VM after Debian is installed.
+These steps happen inside the VM after the a x86_64 Linux distro is installed.
 
 ### 2.1 Serial console (fallback / verification)
 
-With the default `ISO_APPEND`, a fresh Debian install should already have this.
+With the default `ISO_APPEND`, a fresh x86_64 Linux distro install should already have this.
 If you see GRUB and `Loading initial ramdisk ...` followed by silence, the
 installed kernel lacks the serial setting. Fix it:
 
@@ -293,7 +291,7 @@ If you installed via `--cli-install` without a desktop environment, launching wi
 - **Terminal 1:** The serial console in your launching terminal.
 - **Terminal 2+:** The GTK window, which opens a direct CLI session (`tty1`). Use **Alt + Left/Right Arrow** inside the GTK window to switch between virtual consoles `tty1` through `tty6`.
 - **Input & clipboard isolation:** Clicking inside the GTK window captures your keyboard (press **Ctrl+Alt+G** to release input grab back to the host). Shared clipboard is intentionally disabled so an untrusted guest cannot read or inject data into your host clipboard.
-- **Exiting safely from TUI apps:** Exit full-screen terminal programs (such as `opencode`, `vim`, or `htop`) before closing the QEMU GTK window via the **X** button, or shut down cleanly (`sudo poweroff` or `Ctrl+A, X`). Force-closing the GTK window kills QEMU mid-session and leaves TUI mouse-tracking codes (`35;...M`) printing in your host terminal.
+- **Exiting safely from TUI apps:** Exit full-screen terminal programs (such as `opencode`, `vim`, or `htop`) before closing the QEMU GTK window via the **X** button, or shut down cleanly (`sudo poweroff` or `Ctrl+A, X`). Force-closing the GTK window kills QEMU mid-session and leaves TUI mouse-tracking codes (`35;...M`) printing in your host terminal. **still happens when using the duel terminal trick**, exit the terminal entirely after shutting down the vm cleanly.
 - **Fullscreen & shortcuts:** **Ctrl+Alt+F** toggles QEMU fullscreen; **Ctrl+Alt+M** restores the menubar if a desktop steals `Ctrl+Alt+…`. `-parallel none` removes the unused `parallel0` tab, so the GTK window has one display tab and **Ctrl+Alt+2** does nothing — the QEMU monitor is on Terminal 1 via `Ctrl+A, c`. Debian 13's `tty1`–`tty6` have no kernel scrollback; use `tmux` there or scroll Terminal 1 with your host terminal emulator.
 - **Full key map & 2nd-window test checklist:** see [QEMU GTK cheat sheet](QEMU-GTK-CHEAT-SHEET.md).
 
@@ -306,12 +304,14 @@ Note that `workspace/` stays read-write by default for convenience, and `--ro-sh
 ```bash
 ./Scripts/start-vm.sh --offline
 ./Scripts/start-vm.sh --ephemeral
-./Scripts/start-vm.sh --offline --ephemeral
+./Scripts/start-vm.sh --ro-share
+./Scripts/start-vm.sh --offline --ephemeral --ro-share
 ```
 
 - `--offline` removes the virtual NIC: no network at all.
 - `--ephemeral` uses QEMU's `-snapshot`: guest disk changes are discarded on
   exit; files in `workspace/` still persist on the host.
+- `--ro-share` makes /mnt/workspace read only on guest
 
 ---
 
@@ -348,8 +348,8 @@ Snapshots cover the disk image, **not** the contents of `workspace/`.
 - Optional: if you run a local model service on the host, the guest can reach
   the host loopback at `10.0.2.2:<port>` under user-mode networking, avoiding
   keys in the guest entirely.
-- **Treat `workspace/` files as untrusted on the host:** Because `virtiofsd` maps files directly to the host filesystem, a malicious guest program       cannot escape `/mnt/workspace`, *but* it can plant symlinks pointing to sensitive host paths (e.g., `~/.ssh/id_rsa`) or create executables/scripts     that execute if you open or run them on your host OS later.
-- **Avoid running `sudo` inside `/mnt/workspace`:** Files created as root in the guest may end up owned by your host user or carry unexpected            permissions on the host filesystem.
+- **Treat `workspace/` files as untrusted on the host:** Because `virtiofsd` maps files directly to the host filesystem, a malicious guest program cannot escape `/mnt/workspace`, *but* it can plant symlinks pointing to sensitive host paths (e.g., `~/.ssh/id_rsa`) or create executables/scripts that execute if you open or run them on your host OS later.
+- **Avoid running `sudo` inside `/mnt/workspace`:** Files created as root in the guest may end up owned by your host user or carry unexpected permissions on the host filesystem.
 
 
 ---
@@ -396,7 +396,7 @@ Override in `Scripts/vm.conf` if needed:
 ISO_KERNEL_PATH="path/inside/iso/vmlinuz"
 ISO_INITRD_PATH="path/inside/iso/initrd.img"
 ISO_APPEND="console=ttyS0,115200 text --- console=ttyS0,115200n8"
-# Fedora Everything/netinst (if not auto-detected / for reference)
+# Fedora Everything/netinst
 ISO_KERNEL_PATH="images/pxeboot/vmlinuz"
 ISO_INITRD_PATH="images/pxeboot/initrd.img"
 ISO_APPEND="inst.text console=ttyS0,115200n8"
@@ -404,13 +404,11 @@ ISO_APPEND="inst.text console=ttyS0,115200n8"
 
 Inspect with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
 
-### Note on Desktop Live ISOs (Linux Mint, LMDE, Ubuntu Desktop)
+### Note on Desktop Live ISOs (Linux Mint, LMDE, Ubuntu Desktop, Fedora WorkStation)
 
 * **Use `--gui-install` for installation:** Desktop Live ISOs do **not** include a text-mode (CLI) installer—they only ship with graphical installers (Ubiquity or Calamares). To install Mint or LMDE onto the VM disk, run `--gui-install` once, complete the desktop setup, and then configure serial console output inside the guest (see **Part 2.1**) if you want to run `--headless` daily.
-* **How far `--cli-install` gets:** `--cli-install` is designed for dedicated text installers (like Debian `netinst` or Ubuntu Server). On Mint or LMDE Live ISOs, it will only boot you into a **live serial shell**, not an installer:
-  1. `start-vm.sh` auto-detects `casper/initrd.lz` (Mint) and `live/initrd.lz` (LMDE) and supplies the required live-boot flags when `ISO_APPEND` is left at its default. If overriding `ISO_APPEND` in `Scripts/vm.conf`, you must pass:
-     * **Linux Mint:** `ISO_APPEND="boot=casper username=mint hostname=mint console=ttyS0,115200"`
-     * **LMDE:** `ISO_APPEND="boot=live components console=ttyS0,115200"`
+* **How far `--cli-install` gets:** `--cli-install` is designed for dedicated text installers. On Mint, Fedora WS or LMDE Live ISOs, it will only boot you into a **live serial shell**, not an installer:
+  1. `start-vm.sh` auto-detects and supplies the required live-boot flags when `ISO_APPEND` is left at its default.    
   2. **Important login caveat:** On Linux Mint, booting with `boot=casper` alone (without `username=mint`) creates **no user account at all**, leaving you at a `login:` prompt where no username or password will work. When `username=mint` is passed (or on LMDE by default), log in at the serial `login:` prompt with username **`mint`** and an **empty password** (press Enter), then run `sudo -i` for root.
   3. From there, you have a working live root shell (useful for manual disk partitioning, `debootstrap`, or rescue tasks), **but you cannot launch the Mint/LMDE installer** without a graphical display.
 * **Fedora Everything (netinst):** uses Anaconda pxeboot (`images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img`). It can be installed via `--cli-install` (serial/text) after the pxeboot layout is auto-detected or manually overridden; use `inst.text console=ttyS0,115200n8` for a clean serial text installer. Fedora Workstation is a Live GUI ISO — use `--gui-install` for that.
