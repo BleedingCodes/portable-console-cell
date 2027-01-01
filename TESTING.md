@@ -17,7 +17,7 @@ Download from official sources, verify checksums, and keep each ISO inside the
 | **LMDE** | Debian-derived but a different ISO build | Same Debian installer layout — very likely auto-detected |
 | **Linux Mint 22 (main edition, live ISO)** | Ubuntu/`casper` layout | `casper/vmlinuz` + `casper/initrd` — may work; if not, use `--gui-install` or set `ISO_KERNEL_PATH`/`ISO_INITRD_PATH` |
 | **Ubuntu 24.04 live** | Same `casper` family as Mint | Same as above |
-| **Arch Linux** | Completely different installer (`archiso`) | `arch/boot/x86_64/vmlinuz-linux` + `arch/boot/x86_64/initramfs-linux.img` — layout auto-detected; archiso needs `archisobasedir=arch` + medium locator (auto-set by patch); boots the live environment — log in as `root` with blank password, then run `archinstall` manually |
+| **Arch Linux** | Completely different installer (`archiso`) + automatic serial hook | `arch/boot/x86_64/vmlinuz-linux` + `arch/boot/x86_64/initramfs-linux.img` — layout auto-detected; archiso append auto-set; launcher injects an archiso `script=` hook so plain `archinstall` gets post-install serial GRUB + `serial-getty@ttyS0` with no extra files |
 | **Alpine** (optional) | Tests the override variables themselves | Different paths — deliberately needs manual `ISO_KERNEL_PATH`/`ISO_INITRD_PATH` |
 | **Fedora Everything (netinst)** | Fedora/Anaconda pxeboot layout + serial install path | `images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img` — auto-detected with no changes after patch (manual paths before patch). Use `ISO_APPEND="inst.text console=ttyS0,115200n8"` for serial text install. |
 | **Fedora Workstation (Live GUI)** | Common Fedora desktop Live ISO | Not a CLI-install target; boot/install via `--gui-install`. |
@@ -55,6 +55,9 @@ cd ..
 - Fresh Debian install with `--cli-install` → installer appears as text in the terminal.
 - Fresh install with `--gui-install` → GTK window appears.
 - One non-Debian ISO → confirm CLI auto-detect works, or GUI works, or the override variables work.
+- Arch: `./Scripts/start-vm.sh --cli-install --iso ./ISO/archlinux.iso` → log in as `root` (blank password), run `archinstall` normally (choose GRUB and create a user), finish, quit with Ctrl+A, X, then `./Scripts/start-vm.sh` without `--iso` → GRUB/kernel output and serial login appear; the created user can log in.
+- Arch hook confirmation in live guest: `ls -l /usr/bin/archinstall.orig` exists and `archinstall --help` still works.
+- Arch installed guest confirmation: `cat /proc/cmdline` contains `console=ttyS0,115200` and `systemctl status serial-getty@ttyS0.service` is active.
 
 ### Shared folder and console
 - In guest: fstab line is exactly
