@@ -129,6 +129,7 @@ EPHEMERAL=""
 ISO_MOUNT_DIR=""
 EXTRACT_DIR=""
 VIRTIOFSD_PID=""
+ARCH_SETUP_FILE=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -217,6 +218,7 @@ cleanup() {
     fi
     rm -f "$SOCK_PATH"
     if [ -n "$EXTRACT_DIR" ]; then rm -rf "$EXTRACT_DIR"; fi
+    if [ -n "${ARCH_SETUP_FILE:-}" ]; then rm -f "$ARCH_SETUP_FILE"; fi
     if [ -n "$ISO_MOUNT_DIR" ] && [ -d "$ISO_MOUNT_DIR" ]; then
         sudo umount "$ISO_MOUNT_DIR" 2>/dev/null || true
         sudo rmdir "$ISO_MOUNT_DIR" 2>/dev/null || true
@@ -237,6 +239,7 @@ log "Using virtiofsd: $VIRTIOFSD_BIN"
 KERNEL_ARGS=()
 CDROM_ARGS=()
 BOOT_ARGS=()
+FW_CFG_ARGS=()
 if [ -n "$ISO_PATH" ]; then
     CDROM_ARGS=(-cdrom "$ISO_PATH")
     if [ "$ISO_MODE" = "gui" ]; then
@@ -370,8 +373,39 @@ if [ -n "$ISO_PATH" ]; then
                     ;;
                 arch/*)
                     ISO_APPEND="archisobasedir=arch archisodevice=/dev/sr0 console=ttyS0,115200"
-                    log "Auto-detected Arch ISO: using ISO_APPEND=\"$ISO_APPEND\""
-                    log "NOTE: Arch ISO has no automatic installer — this boots the live Arch environment on serial; log in as 'root' with an empty password, then run 'archinstall' or follow the manual install guide."
+                    ARCH_SETUP_FILE="$(mktemp "${TMPDIR:-/tmp}/portable-cell-arch-setup.XXXXXX.sh")"
+                    cat > "$ARCH_SETUP_FILE" <<'ARCH_SETUP'
+#!/bin/sh
+set -eu
+cat > /etc/archinstall-cell.json <<'JSON'
+{
+  "custom_commands": [
+    "if [ -f /etc/default/grub ]; then sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=\"/&console=tty0 console=ttyS0,115200 /' /etc/default/grub; printf '%s\\n' 'GRUB_TERMINAL_INPUT=\"console serial\"' 'GRUB_TERMINAL_OUTPUT=\"console serial\"' 'GRUB_SERIAL_COMMAND=\"serial --unit=0 --speed=115200\"' >> /etc/default/grub; grub-mkconfig -o /boot/grub/grub.cfg; fi",
+    "systemctl enable serial-getty@ttyS0.service"
+  ]
+}
+JSON
+if [ -e /usr/bin/archinstall ] && [ ! -e /usr/bin/archinstall.orig ]; then
+    mv /usr/bin/archinstall /usr/bin/archinstall.orig
+    cat > /usr/bin/archinstall <<'WRAPPER'
+#!/bin/sh
+for arg in "$@"; do
+    case "$arg" in
+        --config|--config=*|--config-url|--config-url=*)
+            exec /usr/bin/archinstall.orig "$@"
+            ;;
+    esac
+done
+exec /usr/bin/archinstall.orig --config /etc/archinstall-cell.json "$@"
+WRAPPER
+    chmod 0755 /usr/bin/archinstall
+fi
+printf '\n[cell] Arch serial-console hook armed; run archinstall as usual.\n' > /dev/ttyS0 2>/dev/null || true
+ARCH_SETUP
+                    ISO_APPEND="$ISO_APPEND script=/sys/firmware/qemu_fw_cfg/by_name/opt/cell/arch-setup/raw"
+                    FW_CFG_ARGS=(-fw_cfg "name=opt/cell/arch-setup,file=$ARCH_SETUP_FILE")
+                    log "Auto-detected Arch ISO: serial append + automatic archinstall post-install hook"
+                    log "NOTE: Arch ISO boots the live environment on serial; log in as 'root' (blank password), then run 'archinstall' as usual."
                     ;;
                 images/pxeboot/*)
                     ISO_APPEND="inst.text console=ttyS0,115200n8"
@@ -456,6 +490,7 @@ qemu-system-x86_64 \
     "${CDROM_ARGS[@]}" \
     "${BOOT_ARGS[@]}" \
     "${KERNEL_ARGS[@]}" \
+    "${FW_CFG_ARGS[@]}" \
     "${PORT_ARGS[@]}" \
     "${DISPLAY_ARGS[@]}" 
     
