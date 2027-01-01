@@ -1,6 +1,6 @@
 # portable-console-cell — an isolated console VM
 > Tested and working on Debian/Ubuntu/Fedora via Debian 13 netinst, Linux Mint, LMDE, Fedora Workstation and Fedora Everything netinst.
-> Arch: GUI install and --cli-install live environment validated (login root with blank password; run archinstall or install manually). 
+> Arch: GUI install and --cli-install validated; live login is root with blank password; plain archinstall auto-configures serial boot. 
 > openSUSE not yet tested.
 # *DISCLOSURE: MADE WITH AI*
 
@@ -422,7 +422,7 @@ Inspect with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
   2. **Important login caveat:** On Linux Mint, booting with `boot=casper` alone (without `username=mint`) creates **no user account at all**, leaving you at a `login:` prompt where no username or password will work. When `username=mint` is passed (or on LMDE by default), log in at the serial `login:` prompt with username **`mint`** and an **empty password** (press Enter), then run `sudo -i` for root.
   3. From there, you have a working live root shell (useful for manual disk partitioning, `debootstrap`, or rescue tasks), **but you cannot launch the Mint/LMDE installer** without a graphical display.
 * **Fedora Everything (netinst):** uses Anaconda pxeboot (`images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img`). It can be installed via `--cli-install` (serial/text) after the pxeboot layout is auto-detected or manually overridden; use `inst.text console=ttyS0,115200n8` for a clean serial text installer. Fedora Workstation is a Live GUI ISO — use `--gui-install` for that.
-* **Arch Linux (archiso live ISO):** `--cli-install` boots the live Arch environment on the serial console (not an automatic installer). Arch ISOs need `archisobasedir=arch` plus a medium locator (`archisodevice=/dev/sr0`), which the launcher auto-detects. Log in at the `archiso login:` prompt as `root` with an empty password (press Enter), then run `archinstall` or install manually from the live root shell.
+* **Arch Linux (archiso live ISO):** `--cli-install` boots the live Arch environment on the serial console and automatically arms the repo's serial-console post-install hook for `archinstall` (no extra files or mounts). Arch ISOs need `archisobasedir=arch` plus a medium locator (`archisodevice=/dev/sr0`), which the launcher auto-detects. Log in at the `archiso login:` prompt as `root` with an empty password (press Enter), then run `archinstall` normally and choose GRUB as the bootloader plus your user/password. The installed system will have `console=tty0 console=ttyS0,115200`, GRUB serial terminal settings, and `serial-getty@ttyS0.service` enabled automatically. When installation finishes, quit QEMU with **Ctrl+A, X**, then run `./Scripts/start-vm.sh` without `--iso` and log in as the user you created. (`root`/blank is live-ISO only; a manual install without `archinstall` does not get the hook.)
 ---
 
 ## Installing a desktop application
