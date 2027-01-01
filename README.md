@@ -157,25 +157,18 @@ When `--iso` is used, the install mode decides the interface for that run.
 
 ## Part 1 — Install the guest OS
 
-Download a Debian 13 netinst ISO into the `ISO/` folder:
-
-```bash
-# Pick the current netinst filename from:
-#   https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/
-mkdir -p ISO
-wget -O ISO/debian-13-netinst.iso '<paste the full netinst URL here>'
-```
+Download a x86_64 Linux architecture ISO into the `ISO/` folder:
 
 ### Graphical installer
 
 ```bash
-./Scripts/start-vm.sh --iso ./ISO/debian-13-netinst.iso --gui-install
+./Scripts/start-vm.sh --iso ./ISO/<Linux-x86_64-architecture>.iso --gui-install
 ```
 
 ### Text installer over serial
 
 ```bash
-./Scripts/start-vm.sh --cli-install --iso ./ISO/debian-13-netinst.iso
+./Scripts/start-vm.sh --cli-install --iso ./ISO/<Linux-x86_64-architecture>.iso
 ```
 
 The script extracts the installer kernel/initrd (Debian 13 uses
