@@ -394,7 +394,7 @@ install/vmlinuz       + install/initrd.gz           # Ubuntu / Mint netboot inst
 casper/vmlinuz        + casper/initrd.lz            # Linux Mint / Ubuntu live ISOs
 live/vmlinuz          + live/initrd.lz              # LMDE / Debian live ISOs
 images/pxeboot/vmlinuz + images/pxeboot/initrd.img  # Fedora Everything/netinst (Anaconda)
-arch/x86_64/boot/vmlinuz-linux + arch/x86_64/boot/initramfs-linux.img           # Arch
+arch/boot/x86_64/vmlinuz-linux + arch/boot/x86_64/initramfs-linux.img           # Arch (archiso live ISO)
 ```
 
 Override in `Scripts/vm.conf` if needed:
@@ -421,7 +421,7 @@ Inspect with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
   2. **Important login caveat:** On Linux Mint, booting with `boot=casper` alone (without `username=mint`) creates **no user account at all**, leaving you at a `login:` prompt where no username or password will work. When `username=mint` is passed (or on LMDE by default), log in at the serial `login:` prompt with username **`mint`** and an **empty password** (press Enter), then run `sudo -i` for root.
   3. From there, you have a working live root shell (useful for manual disk partitioning, `debootstrap`, or rescue tasks), **but you cannot launch the Mint/LMDE installer** without a graphical display.
 * **Fedora Everything (netinst):** uses Anaconda pxeboot (`images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img`). It can be installed via `--cli-install` (serial/text) after the pxeboot layout is auto-detected or manually overridden; use `inst.text console=ttyS0,115200n8` for a clean serial text installer. Fedora Workstation is a Live GUI ISO — use `--gui-install` for that.
-
+* **Arch Linux (archiso live ISO):** `--cli-install` boots the live Arch environment on the serial console (not an automatic installer); run `archinstall` or install manually from the live root shell. Arch ISOs need `archisobasedir=arch` plus a medium locator (`archisodevice=/dev/sr0`), which the launcher auto-detects.
 ---
 
 ## Installing a desktop application
@@ -571,4 +571,3 @@ then check paths with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd'`.
 
 ---
 Copyright (c) 2026 Michael Rivera
-
