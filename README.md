@@ -1,6 +1,5 @@
 # portable-console-cell — an isolated console VM
-> Tested and working on Debian/Ubuntu/Fedora via Debian 13 netinst, Linux Mint, LMDE, Fedora Workstation and Fedora Everything netinst.
-> Arch: GUI install and --cli-install validated; live login is root with blank password; plain archinstall auto-configures serial boot. 
+> Tested and working on Debian/Ubuntu/Fedora/Arch via Debian 13 netinst, LMDE, Linux Mint, Fedora Workstation and Fedora Everything netinst.
 > openSUSE not yet tested.
 # *DISCLOSURE: MADE WITH AI*
 
@@ -53,7 +52,7 @@ Quit a serial session with **Ctrl+A**, then **X**.
 | File sharing | `virtiofsd` started by the script, per-VM Unix socket (`Scripts/.virtiofsd-<VM_LABEL>.sock`), constant tag `cell_share`, mounted at `/mnt/workspace` |
 | Snapshots | `qemu-img snapshot -c/-a clean-baseline Scripts/main-guest.qcow2` |
 | Interfaces | Headless serial console and/or GTK window |
-| Isolation switches | `--offline` (air-gap) and `--ephemeral` (throwaway) |
+| Isolation switches | `--offline` (air-gap), `--ephemeral` (throwaway), and `--ro-share` Guest /mnt/workspace is Read only | 
 | Network | QEMU user-mode NAT, outbound only |
 
 ---
