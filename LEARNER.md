@@ -174,6 +174,7 @@ Then boot the installed system:
 ```
 
 If you leave `--iso` in the command, you boot the installer again.
+> **Arch Linux note:** `--cli-install` boots the archiso live environment on serial. Log in as `root` with an empty password and run `archinstall` normally; the launcher automatically arms a serial-console post-install hook, so no extra config file or workspace mount is needed. Choose GRUB in `archinstall` and create your user. When finished, quit with Ctrl+A, X, then boot without `--iso` and log in as your created user. If you install Arch manually instead of using `archinstall`, add the serial GRUB settings and enable `serial-getty@ttyS0.service` inside `arch-chroot /mnt` yourself (see README Part 8).
 
 ### Step E — guest setup
 
