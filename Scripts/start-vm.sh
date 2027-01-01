@@ -103,7 +103,7 @@ Options:
   --iso PATH        Attach an installer ISO (first-time OS installation).
   --gui-install     With --iso: boot the graphical Debian installer (GTK window).
   --cli-install     With --iso: boot the text installer over serial console.
-                    (Extracts vmlinuz/initrd.gz from the ISO automatically.)
+                    (Extracts the installer kernel/initrd from the ISO automatically.)
   --headless        Daily mode: no GUI, serial console on this terminal (default).
   --gui             Daily mode: GTK window, plus serial console on this terminal.
   --offline         Remove the virtual NIC (-nic none): full air-gap.
@@ -265,7 +265,8 @@ if [ -n "$ISO_PATH" ]; then
             "casper/vmlinuz:casper/initrd"                        # Ubuntu / Mint live ISOs
             "live/vmlinuz:live/initrd.lz"                         # LMDE / Debian live ISOs (.lz)
             "live/vmlinuz:live/initrd.img"                        # Debian live ISOs (.img)
-            "arch/x86_64/boot/vmlinuz-linux:arch/x86_64/boot/initramfs-linux.img"
+            "arch/boot/x86_64/vmlinuz-linux:arch/boot/x86_64/initramfs-linux.img"   # Arch (archiso live ISO)
+            "images/pxeboot/vmlinuz:images/pxeboot/initrd.img"    # Fedora Everything/netinst (Anaconda pxeboot)
         )
         if [ -n "$ISO_KERNEL_PATH" ] || [ -n "$ISO_INITRD_PATH" ]; then
             CANDIDATES=("${ISO_KERNEL_PATH}:${ISO_INITRD_PATH}")
@@ -333,6 +334,10 @@ if [ -n "$ISO_PATH" ]; then
             printf '%s\n' '                     ISO_INITRD_PATH="install.amd/initrd.gz"' >&2
             printf '%s\n' '  Debian 12 example: ISO_KERNEL_PATH="install.amd64/vmlinuz"' >&2
             printf '%s\n' '                     ISO_INITRD_PATH="install.amd64/initrd.gz"' >&2
+            printf '%s\n' '  Arch example: ISO_KERNEL_PATH="arch/boot/x86_64/vmlinuz-linux"' >&2
+            printf '%s\n' '               ISO_INITRD_PATH="arch/boot/x86_64/initramfs-linux.img"' >&2
+            printf '%s\n' '  Fedora Everything example: ISO_KERNEL_PATH="images/pxeboot/vmlinuz"' >&2
+            printf '%s\n' '                             ISO_INITRD_PATH="images/pxeboot/initrd.img"' >&2
             if [ "$HAVE_BSDTAR" -eq 1 ]; then
                 ISO_HITS="$(bsdtar -tf "$ISO_PATH" 2>/dev/null | grep -iE 'vmlinuz|initrd|initramfs' | head -20 || true)"
                 if [ -n "$ISO_HITS" ]; then
@@ -362,6 +367,16 @@ if [ -n "$ISO_PATH" ]; then
                     ISO_APPEND="boot=live components console=ttyS0,115200"
                     log "Auto-detected live-boot ISO: using ISO_APPEND=\"$ISO_APPEND\""
                     log "NOTE: Desktop live ISOs have no CLI installer (use --gui-install to install; live login is 'mint' with blank password)."
+                    ;;
+                arch/*)
+                    ISO_APPEND="archisobasedir=arch archisodevice=/dev/sr0 console=ttyS0,115200"
+                    log "Auto-detected Arch ISO: using ISO_APPEND=\"$ISO_APPEND\""
+                    log "NOTE: Arch ISO has no automatic installer — this boots the live Arch environment on serial; run 'archinstall' or follow the manual install guide."
+                    ;;
+                images/pxeboot/*)
+                    ISO_APPEND="inst.text console=ttyS0,115200n8"
+                    log "Auto-detected Fedora/Anaconda pxeboot ISO: using ISO_APPEND=\"$ISO_APPEND\""
+                    log "NOTE: If this is a Fedora Workstation Live ISO, it has no serial CLI installer — use --gui-install instead."
                     ;;
             esac
         fi
