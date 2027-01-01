@@ -102,7 +102,7 @@ Key settings:
 | `DEFAULT_DISPLAY_MODE` | `headless` or `gui`. |
 | `DEFAULT_OFFLINE` | `1` means no network by default. |
 | `DEFAULT_EPHEMERAL` | `1` means discard guest disk changes on exit. |
-| `ISO_KERNEL_PATH` / `ISO_INITRD_PATH` | Override installer paths for unusual ISOs. |
+| `ISO_KERNEL_PATH` / `ISO_INITRD_PATH` | Override installer paths for unusual ISOs (e.g. Arch `arch/boot/x86_64/vmlinuz-linux` + `arch/boot/x86_64/initramfs-linux.img`; Fedora Everything `images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img`). |
 | `ISO_APPEND` | Kernel parameters. The part after `---` is copied into the installed system. |
 
 The VirtioFS tag is deliberately **fixed at `cell_share`** inside `Scripts/start-vm.sh`.
