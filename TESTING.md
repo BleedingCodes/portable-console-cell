@@ -1,436 +1,113 @@
-# Learner manual: understanding and maintaining this VM cell
+# VM verification before daily use
 
-This manual teaches the fundamentals of the system in this folder. Read it once
-from top to bottom, then use it as a reference. No prior virtualization
-experience is assumed.
+This is a test plan for the pure-QEMU VM workflow in `portable-console-cell/`.
+Run tests on a **throwaway clone** of the folder, not on your daily VM. All
+commands below assume your working directory is the root `portable-console-cell/`
+folder.
 
-The goal of the system is simple: **run an untrusted or experimental program in
-a small, disposable virtual machine on an external drive, with no background
-services on the host and only one folder shared with the guest.**
+## 1. ISOs to test
 
----
+Download from official sources, verify checksums, and keep each ISO inside the
+`ISO/` subfolder of the test VM folder. Test one at a time.
 
-## 1. The mental model
+| ISO | Why test it | Expected `--cli-install` result |
+|---|---|---|
+| **Debian 13 netinst** (or firmware variant) | Baseline; tests the Debian 13 layout | `install.amd/vmlinuz` + `install.amd/initrd.gz` — works with no changes |
+| **Debian 12 netinst** | Tests the older layout | `install.amd64/vmlinuz` + `install.amd64/initrd.gz` — works with no changes |
+| **LMDE** | Debian-derived but a different ISO build | Same Debian installer layout — very likely auto-detected |
+| **Linux Mint 22 (main edition, live ISO)** | Ubuntu/`casper` layout | `casper/vmlinuz` + `casper/initrd` — may work; if not, use `--gui-install` or set `ISO_KERNEL_PATH`/`ISO_INITRD_PATH` |
+| **Ubuntu 24.04 live** | Same `casper` family as Mint | Same as above |
+| **Arch Linux** | Completely different installer (`archiso`) | `arch/boot/x86_64/vmlinuz-linux` + `arch/boot/x86_64/initramfs-linux.img` — layout auto-detected; archiso needs `archisobasedir=arch` + medium locator (auto-set by patch); boots the live environment (run `archinstall` manually) |
+| **Alpine** (optional) | Tests the override variables themselves | Different paths — deliberately needs manual `ISO_KERNEL_PATH`/`ISO_INITRD_PATH` |
+| **Fedora Everything (netinst)** | Fedora/Anaconda pxeboot layout + serial install path | `images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img` — auto-detected with no changes after patch (manual paths before patch). Use `ISO_APPEND="inst.text console=ttyS0,115200n8"` for serial text install. |
+| **Fedora Workstation (Live GUI)** | Common Fedora desktop Live ISO | Not a CLI-install target; boot/install via `--gui-install`. |
 
-Think of the folder as a **cell**:
+**Important:** `--gui-install` should work with **all** of them because it just
+boots the ISO. Only `--cli-install` depends on extracting the correct
+kernel/initrd. A CLI failure is an ISO-layout issue, not a broken VM.
 
-- It is self-contained. Copy the folder to another drive and it still works.
-- It has one disk image (`Scripts/*-guest.qcow2`) — the VM's hard drive.
-- It has one shared directory (`workspace/`) — the only bridge to the host.
-- It has one launcher (`Scripts/start-vm.sh`) — the only thing that starts the VM.
-- It has one configuration file (`Scripts/vm.conf`) — the only place settings live.
-- It has direct console access — a serial terminal, plus a GTK window for virtual consoles (TTYs) or a desktop.
-
-There is **no management daemon**. When the launcher exits, nothing remains
-running except possibly a stale per-VM socket file (`Scripts/.virtiofsd-<VM_LABEL>.sock`),
-which the launcher cleans up on the next start.
-
-### Vocabulary
-
-| Term | Meaning here |
-|---|---|
-| Host | Your real computer, running the launcher. |
-| Guest | The Linux system inside the virtual machine. |
-| QEMU | The program that emulates/virtualizes the machine. |
-| KVM | Hardware acceleration; gives the VM near-native CPU speed. |
-| qcow2 | A virtual disk format that grows as you write to it (sparse). |
-| virtiofs | A fast way to share a host folder with the guest. |
-| Tag | The name the guest uses to mount the shared folder (`cell_share`). |
-| Serial console | Text input/output over a virtual serial port, shown in your terminal. |
-| GTK window | A host-side window showing the guest's VGA console. |
-| Snapshot | A saved state of the disk image you can revert to. |
-
----
-
-## 2. Folder tour
-
-```
-portable-console-cell/
-├── Scripts/
-│   ├── start-vm.sh                 # launcher (non-interactive)
-│   ├── configure.sh                # one-time setup wizard -> Scripts/vm.conf
-│   ├── vm.conf                     # plain-text configuration
-│   ├── install-deps.sh             # host dependency check/install
-│   ├── main-guest.qcow2            # created automatically (40 GB)
-│   └── .virtiofsd-main.sock        # temporary per-VM socket; removed on exit
-├── profiles/                       # example configs
-│   ├── default.conf
-│   ├── terminal-app.conf
-│   ├── desktop-app.conf
-│   └── throwaway.conf
-├── ISO/
-│   └── debian-13-netinst.iso       # you download this (not included)
-├── README.md                       # usage manual
-├── LEARNER.md                      # this learning and maintenance guide
-├── TESTING.md                      # verification checklist
-├── workspace/                      # the ONLY folder shared with the guest
-├── installer/                      # extracted kernel/initrd for --cli-install
-└── QEMU-GTK-CHEAT-SHEET.md         # GTK shortcuts, scrollback map, 2-terminal test checklist
-```
-
-Rule of thumb: **never edit `Scripts/start-vm.sh` for everyday changes**. Edit
-`Scripts/vm.conf` or copy a profile.
-
----
-
-## 3. How settings are resolved
-
-The launcher reads settings in this order, with later ones winning:
-
-```
-defaults inside Scripts/start-vm.sh
-        ↓
-Scripts/vm.conf
-        ↓
-profiles/<name>.conf   (only when you pass --profile NAME)
-        ↓
-command-line flags
-```
-
-Example: `Scripts/vm.conf` says `RAM="4G"`, `--profile throwaway` sets
-`RAM="3G"` and `DISK_SIZE="20G"`, and you add `--gui`. The result is 3 GB RAM,
-a 20 GB disk (`Scripts/throwaway-guest.qcow2`), and a GTK window.
-
-Key settings:
-
-| Key | Meaning |
-|---|---|
-| `VM_LABEL` | Short name (`[a-zA-Z0-9_-]+`); derives disk `Scripts/<VM_LABEL>-guest.qcow2` and socket `Scripts/.virtiofsd-<VM_LABEL>.sock`. |
-| `RAM` | Guest memory, e.g. `3G`, `4G`. |
-| `CPUS` | Virtual CPU count. |
-| `DISK_SIZE` | Size when a **new** disk is created. Does not resize an existing disk. |
-| `DEFAULT_DISPLAY_MODE` | `headless` or `gui`. |
-| `DEFAULT_OFFLINE` | `1` means no network by default. |
-| `DEFAULT_EPHEMERAL` | `1` means discard guest disk changes on exit. |
-| `ISO_KERNEL_PATH` / `ISO_INITRD_PATH` | Override installer paths for unusual ISOs (e.g. Arch `arch/boot/x86_64/vmlinuz-linux` + `arch/boot/x86_64/initramfs-linux.img`; Fedora Everything `images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img`). |
-| `ISO_APPEND` | Kernel parameters. The part after `---` is copied into the installed system. |
-
-The VirtioFS tag is deliberately **fixed at `cell_share`** inside `Scripts/start-vm.sh`.
-It is not a setting. This is intentional: every guest uses the same fstab line,
-so cloning a VM never requires editing the guest.
-
----
-
-## 4. First-time setup, step by step
-
-All host commands below assume your current directory is the root
-`portable-console-cell/` folder.
-
-### Step A — prepare the host
+Inspect paths without sudo:
 
 ```bash
-sudo apt update
-sudo apt install -y qemu-system-x86 qemu-utils virtiofsd libarchive-tools acl
-sudo usermod -aG kvm "$USER"
+bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'
 ```
 
-Log out and back in. Verify `/dev/kvm` is readable and writable. Run:
+On Debian/LMDE, `bsdtar` comes from the package **`libarchive-tools`**
+(`sudo apt install libarchive-tools`) — there is no package literally named
+`bsdtar` in those repositories.
+
+Verify a Debian download:
 
 ```bash
-./Scripts/install-deps.sh
+cd ISO
+curl -fsSLO https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
+cd ..
 ```
 
-This checks for `qemu-system-x86_64`, `qemu-img`, `virtiofsd`, and `bsdtar`.
-On Debian/LMDE, `bsdtar` comes from `libarchive-tools`.
-
-### Step B — choose settings
-
-Either run `./Scripts/configure.sh` and answer the questions, or edit
-`Scripts/vm.conf` directly. For a first VM, the defaults are fine.
-
-### Step C — install the guest OS
-
-Download a Debian 13 netinst ISO into the `ISO/` folder, then:
-
-```bash
-./Scripts/start-vm.sh --cli-install --iso ./ISO/debian-13-netinst.iso
-```
-
-What happens internally:
-
-1. A sparse 40 GB qcow2 file (`Scripts/main-guest.qcow2`) is created if absent.
-2. `virtiofsd` starts with a per-VM Unix socket (`Scripts/.virtiofsd-main.sock`).
-3. The script extracts the installer kernel and initrd from the ISO into `installer/`.
-4. QEMU boots that kernel with `console=ttyS0,115200 text`.
-5. Because `ISO_APPEND` contains `--- console=ttyS0,115200n8`, the installed
-   system will also get the serial setting in its GRUB configuration.
-
-Walk through the Debian installer. Do not install a desktop environment for a
-terminal-only VM. Leave the root password blank so your user gets `sudo`.
-
-### Step D — the critical handoff
-
-When the installer finishes, **do not reboot from inside the installer**.
-Quit QEMU:
-
-```
-Ctrl+A, then X
-```
-
-Then boot the installed system:
-
-```bash
-./Scripts/start-vm.sh
-```
-
-If you leave `--iso` in the command, you boot the installer again.
-
-### Step E — guest setup
-
-Inside the guest:
-
-```bash
-sudo mkdir -p /mnt/workspace
-echo 'cell_share /mnt/workspace virtiofs defaults,nofail 0 0' | sudo tee -a /etc/fstab
-sudo mount -a && echo MOUNT_OK
-```
-
-Verify with `mount | grep virtiofs`. Then install and configure your program,
-and take a baseline snapshot (Part 6 below).
-
-The tag must be exactly `cell_share` — underscore, not hyphen. `cell-share`
-will produce `virtio-fs: tag <cell-share> not found`. `nofail` means a bad mount
-warns instead of breaking `local-fs.target`, but the mount still will not work.
-If `mount -a` fails, fix it before rebooting.
-
-### When the fix itself fails: emergency mode
-
-If a wrong fstab line survives a reboot, systemd tries to mount it before
-`local-fs.target`. A missing tag makes `mnt-workspace.mount` fail and drops the
-guest into emergency mode. If you left the root password blank, `sulogin`
-reports `Cannot open access to console, the root account is locked`, so the
-normal recovery shell does not open. Pressing Enter only continues the boot and
-repeats the failure.
-
-Three ways to repair it, and what each one is doing:
-
-1. **Offline edit from the host** — with the VM shut down, `virt-customize`
-   opens the qcow2 and edits `/etc/fstab` directly. Nothing inside the guest
-   needs to run:
-   ```bash
-   sudo apt install libguestfs-tools
-   sudo virt-customize -a Scripts/<VM_LABEL>-guest.qcow2      --edit '/etc/fstab:s/cell-share/cell_share/'
-   ```
-2. **GRUB `init=/bin/bash`** — this boots the kernel straight into a root shell
-   before systemd processes fstab. You remount `/` read/write, fix the line,
-   and reboot:
-   ```bash
-   mount -o remount,rw /
-   sed -i 's/cell-share/cell_share/' /etc/fstab
-   sync
-   reboot -f
-   ```
-   To get there: GRUB → press `e` → append `init=/bin/bash` to the `linux`
-   line → `Ctrl+X`.
-3. **One-boot mask** — `systemd.mask=mnt-workspace.mount` on the `linux` line
-   tells systemd to skip that mount unit once. The guest boots normally, you
-   log in as your user, fix fstab, then run `sudo mount -a`.
-
-In all three cases the real fix is the same: make the tag exactly `cell_share`.
-The methods differ only in how you reach `/etc/fstab` to change it.
-
----
-
-## 5. Daily use loop
-
-1. Plug in the external drive.
-2. `cd` into the `portable-console-cell/` folder.
-3. `./Scripts/start-vm.sh` for headless terminal access, or `--gui` for a window.
-   > **Tip (Multiple terminals without SSH or `tmux`):** If you installed via `--cli-install` without a desktop environment, launching with `--gui` opens **two** usable console interfaces at once: your launching terminal stays attached to the serial console, while the GTK window opens a direct CLI session (`tty1`). Inside the GTK window, press **Alt + Left/Right Arrow** to switch between virtual consoles `tty1` through `tty6`.
-   > See QEMU-GTK-CHEAT-SHEET.md for the full GTK shortcut map and 2nd-window test checklist.
-4. Work inside `/mnt/workspace`.
-5. Quit with `Ctrl+A, X`.
-6. If something went wrong, revert to the baseline snapshot.
-
-Each VM label gets its own disk and socket (`Scripts/<VM_LABEL>-guest.qcow2` and
-`Scripts/.virtiofsd-<VM_LABEL>.sock`). Never run two instances of the same
-`VM_LABEL` simultaneously; `start-vm.sh` checks `fuser` on the socket and exits
-if that VM label is already running.
-
----
-
-## 6. Snapshots and recovery
-
-A snapshot is a saved state of the disk image.
-
-```bash
-# see existing snapshots
-qemu-img snapshot -l Scripts/main-guest.qcow2
-
-# save a clean baseline (VM must be shut down)
-qemu-img snapshot -c clean-baseline Scripts/main-guest.qcow2
-
-# revert to it
-qemu-img snapshot -a clean-baseline Scripts/main-guest.qcow2
-```
-
-Important limits:
-
-- Take snapshots only while the VM is **off**.
-- Snapshots do **not** include `workspace/` — that lives on the host.
-- Do not use `--ephemeral` while managing snapshots.
-
-Recommended habit: snapshot right after a clean install and configuration,
-before doing real work. Name it `clean-baseline`.
-
----
-
-## 7. Isolation features
-
-### `--offline`
-
-Removes the virtual network card. The guest cannot reach the internet or your
-LAN. Useful when the program does not need network access.
-
-### `--ephemeral`
-
-QEMU writes all guest disk changes to a temporary overlay that is discarded on
-exit. The pre-installed system and configuration remain; new packages, changes,
-and any malware vanish when you quit. Files in `workspace/` survive because
-they are on the host.
-
-### `--ro-share`
-
-`virtiofsd --readonly` enforces read-only on the *host* side (guest root cannot remount it writable), that it is opt-in, and that default remains RW.
-
-### Combining them
-
-```bash
-./Scripts/start-vm.sh --offline --ephemeral --ro-share
-```
-
-This is the strictest mode for inspecting unfamiliar code.
-
-### What isolation does **not** do
-
-- It does not prevent the program from writing to the shared folder.
-- It does not stop outbound traffic when NAT is enabled.
-- It does not replace careful review of repository instruction files.
-- It is not a substitute for backups.
-
----
-
-## 8. Security habits
-
-- Keep credentials on the host. Approve device-code logins in a host browser.
-- Never put SSH keys, password-manager data, or API keys in `workspace/`.
-- Treat any token inside the guest as limited and revocable.
-- Inspect repository instruction files before running a program on them.
-- Keep one VM per program so a problem in one cannot spread to another.
-- Use a lightweight config-rule file inside the guest to restrict dangerous
-  commands and network tools, if the program supports that.
-- Keep the private recovery repo free of secrets.
-
----
-
-## 9. Maintaining the system
-
-### Routine checks (monthly or after updates)
-
-```bash
-./Scripts/install-deps.sh --check
-bash -n Scripts/start-vm.sh
-bash -n Scripts/configure.sh
-for f in Scripts/vm.conf profiles/*.conf; do bash -n "$f"; done
-qemu-img snapshot -l Scripts/main-guest.qcow2
-df -h .                      # external drive free space
-```
-
-### After a host OS upgrade
-
-- Re-run `./Scripts/install-deps.sh --check`.
-- Verify `/dev/kvm` read/write access.
-- If the host moves `virtiofsd`, the launcher already checks common paths.
-
-### After a guest OS upgrade
-
-- Confirm the serial console still works.
-- Confirm `cell_share` still mounts (`mount | grep virtiofs`).
-- Take a new baseline snapshot.
-
-### When a profile changes
-
-Profiles can override `Scripts/vm.conf`. If a VM behaves unexpectedly, check:
-
-```bash
-grep -nE 'RAM|CPUS|DISK_SIZE|DEFAULT_' Scripts/vm.conf profiles/*.conf
-```
-
-### Backing up
-
-Copy the entire folder, including `Scripts/vm.conf`, `profiles/`, scripts, docs,
-and the disk image, to your private repo or another drive. The folder is
-self-contained; there are no hidden host dependencies beyond installed QEMU
-tools.
-
----
-
-## 10. Troubleshooting method
-
-Work from the outside in:
-
-1. **Host tools & KVM** — `./Scripts/install-deps.sh --check` (ensures `/dev/kvm` is both readable and writable).
-2. **Config** — inspect `Scripts/vm.conf` and any active profile.
-3. **Launch** — run `./Scripts/start-vm.sh` and read the first log lines.
-4. **Installer** — if ISO extraction fails, use `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd'`.
-5. **Guest boot** — capture output: `./Scripts/start-vm.sh 2>&1 | tee boot.log`.
-6. **Shared folder** — check `ls -l Scripts/.virtiofsd-<VM_LABEL>.sock` while running and the fstab
-   line inside the guest. It must be exactly `cell_share` with `nofail`; verify
-   with `sudo mount -a && echo MOUNT_OK`.
-7. **Network** — `--offline` removes the NIC; NAT otherwise allows outbound only.
-8. **Recovery** — revert the baseline snapshot, or use the fstab repair methods
-   in Step E if the guest cannot boot.
-
-Common symptoms:
-
-| Symptom | Likely cause |
-|---|---|
-| "tool missing" although installed | Binary in `/usr/libexec`; launcher detects it automatically |
-| `/dev/kvm is not accessible` | User lacks read/write access to `/dev/kvm`; run `sudo usermod -aG kvm "$USER"` and re-login |
-| `bsdtar` package not found | Use `libarchive-tools` on Debian/LMDE |
-| No kernel/initrd found | ISO layout differs; check with `bsdtar -tf` |
-| GRUB then silence after "Loading initial ramdisk" | Installed kernel lacks `console=ttyS0`; see README Part 2.1 |
-| Installer repeats after completion | You rebooted with `--iso` still attached |
-| `Another VM (...) is already using ...` | That `VM_LABEL` is already running; shut it down first |
-| `virtio-fs: tag <...> not found` | fstab tag typo; must be `cell_share` with an underscore |
-| `Failed to mount mnt-workspace.mount` / emergency mode | Wrong fstab tag; `nofail` turns this into a warning |
-| Recovery mode says root account locked | No root password set; use offline edit or GRUB `init=/bin/bash` |
-| `sudo` not working | User not in `sudo` group; use one of the fstab/root repair methods above |
-
----
-
-## 11. Exercises
-
-1. Change `RAM` in `Scripts/vm.conf` from `4G` to `3G`; boot once and observe.
-2. Clone the folder, rename it, install an OS with `--profile throwaway --iso ./ISO/debian-13-netinst.iso --cli-install`, and confirm the disk filename is `Scripts/throwaway-guest.qcow2`.
-3. Create a file in `workspace/` on the host and read it in the guest at `/mnt/workspace`.
-4. Boot with `--offline` and confirm no network device exists in the guest.
-5. Boot with `--ephemeral`, create a file in the guest home, quit, restart, and confirm the file is gone but a file in `workspace/` remains.
-6. Take a snapshot, make a change, revert, and verify the change disappeared.
-7. Break `ISO_KERNEL_PATH` deliberately on a test ISO, read the error, and fix it using the paths printed by the launcher.
-8. Restore the whole folder from your private repo to a new drive and boot it.
-9. Launch a CLI-only VM with --gui, log in on the serial console, then switch to the GTK window and use Alt + Right Arrow to log into tty2.
-    
----
-
-## 12. Quick glossary
-
-- **Sparse file** — a file that reports a large size but only uses blocks you write.
-- **Passthrough** — the guest sees the host UID/GID for the shared folder.
-- **memfd** — shared memory used by virtiofsd; required for VirtioFS.
-- **NAT** — guest can initiate outbound connections; host cannot be reached from guest.
-- **Overlay/snapshot** — temporary copy-on-write layer for disk changes.
-- **Device-code login** — you approve a code in a browser on the host instead of entering a password in the guest.
-- **Baseline** — a known-good snapshot you can always return to.
-
----
-
-## 13. Final principles
-
-1. Keep it small: no desktop, no daemon, no SSH.
-2. Keep it portable: everything relative to the folder.
-3. Keep it readable: plain-text config, documented flags.
-4. Keep it recoverable: baseline snapshots and a private copy of these files.
-5. Keep it isolated: one program per VM, one shared folder, credentials on host.
-
-When in doubt, read `Scripts/start-vm.sh` — it is the actual definition of the system.
+## 2. Expanded trust checklist
+
+### Host readiness
+- `./Scripts/install-deps.sh --check` → all four tools present (and resolved paths shown), plus `/dev/kvm` readable and writable.
+- `ls -l /dev/kvm`; your user is in the `kvm` group (re-login after `usermod`).
+
+### Installation matrix
+- Fresh Debian install with `--cli-install` → installer appears as text in the terminal.
+- Fresh install with `--gui-install` → GTK window appears.
+- One non-Debian ISO → confirm CLI auto-detect works, or GUI works, or the override variables work.
+
+### Shared folder and console
+- In guest: fstab line is exactly
+  `cell_share /mnt/workspace virtiofs defaults,nofail 0 0` — underscore, not hyphen.
+- In guest: `sudo mount -a && echo MOUNT_OK` → prints `MOUNT_OK` before any reboot.
+- In guest: `mount | grep cell_share` → VirtioFS mount is present.
+- Write a file in guest `/mnt/workspace`, see it on host `workspace/`; write on host, see it in guest.
+- Reboot guest → the fstab mount returns automatically.
+- Negative test in a throwaway guest: change the tag to `cell-share`, confirm
+  `mount -a` fails with `tag <cell-share> not found`, restore `cell_share`, and
+  confirm `nofail` prevents emergency mode on reboot.
+
+### Interfaces
+- `--headless`: login prompt in the terminal; **Ctrl+A, X** quits QEMU and cleans up `virtiofsd` and `Scripts/.virtiofsd-<VM_LABEL>.sock`.
+- `--gui`: GTK window opens, and the serial terminal remains usable at the same time.
+- On a CLI-only guest (installed via `--cli-install` with no desktop environment): confirm the GTK window opens to a CLI login (`tty1`), **Alt + Left/Right Arrow** cycles through `tty1`–`tty6`, and both the serial terminal and GTK TTYs can run independent sessions simultaneously.
+- GTK window has one tab (`-parallel none`); `Ctrl+Alt+2` does nothing, `Ctrl+Alt+1` returns to the display.
+- Use `QEMU-GTK-CHEAT-SHEET.md` §5 for the full 2-terminal verification checklist.
+
+
+### Isolation switches
+- Normal run: `curl -I https://deb.debian.org` works from the guest.
+- `--offline`: same `curl` fails; `ip link` shows no NIC.
+- `--ephemeral`: create a file in the guest home, exit, relaunch → file is gone; create one in `/mnt/workspace` → it survives.
+- `--ro-share`: `touch /mnt/workspace/ro-test` in the guest fails with `Read-only file system`; reading files in `/mnt/workspace` still works. Relaunch without `--ro-share` and the same `touch` succeeds (write access preserved by default).
+
+### Config, profiles, validation, and the fixed tag
+- `./Scripts/start-vm.sh --profile throwaway` → loads `profiles/throwaway.conf`, creates `Scripts/throwaway-guest.qcow2` and `Scripts/.virtiofsd-throwaway.sock`, tag stays `cell_share`, offline + ephemeral on. (Note: install an OS onto `throwaway-guest.qcow2` or copy an existing installed `.qcow2` before booting without `--iso`.)
+- Put `SHARE_TAG="legacy_tag"` in `Scripts/vm.conf`, run again → QEMU still advertises `cell_share`.
+- Put `VM_LABEL="../bad"` in `Scripts/vm.conf` → launcher rejects it with `Invalid VM_LABEL`.
+- Flags beat profiles: a CLI flag overrides the profile default.
+- Missing flag values (`./Scripts/start-vm.sh --iso` or `--profile` with no argument) → prints a clear error message instead of a shell `shift` crash.
+- Duplicate launch guard: launching a second instance with the same `VM_LABEL` while running exits cleanly with `Another VM (...) is already using ...`.
+
+### Snapshots and rebuild drill
+- After hardening: `qemu-img snapshot -c clean-baseline Scripts/<VM_LABEL>-guest.qcow2`; make a change, `qemu-img snapshot -a clean-baseline Scripts/<VM_LABEL>-guest.qcow2`, verify it reverted.
+- Delete the qcow2 and reinstall from scratch → Part 2.3 writes `cell_share` directly; no migration `sed` needed.
+
+### Program and hardening
+- `<program> --version` works; device-code login is approved from the **host** browser.
+- Hardening config is loaded.
+- In a throwaway session, a denied action (e.g. `curl` through the program) is blocked or asks for approval.
+- Confirm no persistent service is listening on the host after exiting QEMU.
+
+### Portability and recovery
+- Copy the whole folder to a second USB and boot there → no absolute paths break. Never let two copies share one `*-guest.qcow2`.
+- Restore the folder from the private repo to an empty drive → README, scripts, `Scripts/vm.conf` and all four profiles are present.
+- Fstab repair drill: break the tag in a throwaway guest, reboot into emergency
+  mode, confirm `Cannot open access to console, the root account is locked`,
+  then repair offline with `virt-customize` (`sudo virt-customize -a Scripts/<VM_LABEL>-guest.qcow2 ...`) or via GRUB `init=/bin/bash` and
+  verify a normal boot with `MOUNT_OK`.
+
+### Limits to remember rather than test
+- VirtioFS `passthrough` means the guest can write that host folder — keep secrets out of it.
+- NAT allows outbound traffic — the VM shrinks blast radius but does not prevent exfiltration if the program is compromised.
+- Device-code auth still leaves a session token inside the guest; that is unavoidable for a CLI program.
