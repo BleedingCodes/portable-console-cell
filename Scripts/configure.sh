@@ -98,7 +98,7 @@ echo "every guest uses the same fstab line: cell_share /mnt/workspace virtiofs d
 
 echo
 echo "--- ISO / installer (only used with --iso) ---"
-if yesno "Let start-vm.sh auto-detect the ISO kernel/initrd (Debian, Mint/LMDE, Arch)?" "Y"; then
+if yesno "Let start-vm.sh auto-detect the ISO kernel/initrd (Debian, Mint/LMDE, Arch, Fedora)?" "Y"; then
     ISO_KERNEL_PATH=""
     ISO_INITRD_PATH=""
 else
@@ -152,4 +152,3 @@ echo "  4. Daily: ./start-vm.sh         # or: ./start-vm.sh --profile <name>"
 echo
 echo "Tip: you can also start from a prepared example:"
 echo "  cp ../profiles/desktop-app.conf vm.conf"
-
