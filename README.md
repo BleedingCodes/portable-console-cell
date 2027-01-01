@@ -52,7 +52,7 @@ Quit a serial session with **Ctrl+A**, then **X**.
 | File sharing | `virtiofsd` started by the script, per-VM Unix socket (`Scripts/.virtiofsd-<VM_LABEL>.sock`), constant tag `cell_share`, mounted at `/mnt/workspace` |
 | Snapshots | `qemu-img snapshot -c/-a clean-baseline Scripts/main-guest.qcow2` |
 | Interfaces | Headless serial console and/or GTK window |
-| Isolation switches | `--offline` (air-gap), `--ephemeral` (throwaway), and `--ro-share` Guest /mnt/workspace is Read only | 
+| Isolation switches | `--offline` (air-gap), `--ephemeral` (throwaway), and `--ro-share` Guest side /mnt/workspace is Read only | 
 | Network | QEMU user-mode NAT, outbound only |
 
 ---
@@ -111,7 +111,7 @@ built-in defaults  ->  Scripts/vm.conf  ->  --profile NAME  ->  command-line fla
 
 ```bash
 sudo apt update
-sudo apt install -y qemu-system-x86 qemu-utils virtiofsd libarchive-tools acl
+sudo apt install -y qemu-system-x86 qemu-utils virtiofsd libarchive-tools
 sudo usermod -aG kvm "$USER"
 ```
 
