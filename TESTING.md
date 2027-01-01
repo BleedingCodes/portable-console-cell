@@ -19,6 +19,8 @@ Download from official sources, verify checksums, and keep each ISO inside the
 | **Ubuntu 24.04 live** | Same `casper` family as Mint | Same as above |
 | **Arch Linux** | Completely different installer (`archiso`) | `arch/x86_64/boot/vmlinuz-linux` + `arch/x86_64/boot/initramfs-linux.img` — try auto-detect; override if it fails |
 | **Alpine** (optional) | Tests the override variables themselves | Different paths — deliberately needs manual `ISO_KERNEL_PATH`/`ISO_INITRD_PATH` |
+| **Fedora Everything (netinst)** | Fedora/Anaconda pxeboot layout + serial install path | `images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img` — auto-detected with no changes after patch (manual paths before patch). Use `ISO_APPEND="inst.text console=ttyS0,115200n8"` for serial text install. |
+| **Fedora Workstation (Live GUI)** | Common Fedora desktop Live ISO | Not a CLI-install target; boot/install via `--gui-install`. |
 
 **Important:** `--gui-install` should work with **all** of them because it just
 boots the ISO. Only `--cli-install` depends on extracting the correct
