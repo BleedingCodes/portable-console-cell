@@ -6,12 +6,16 @@
 This folder builds **one self-contained virtual machine** for trying a program
 in isolation. The example is a terminal program, but the same pattern works for
 a desktop application or a throwaway experiment.
+## Supported scope (current)
 
-- **Pure `qemu-system-x86_64`**, invoked directly by `Scripts/start-vm.sh`.
-- **No libvirt / no libvirtd / no background daemons** left on the host.
-- **Everything lives in this folder** — designed to sit on an external drive.
-- **One shared folder only**: `workspace/` → `/mnt/workspace` in the guest.
-- **No credentials in the shared folder**; no SSH server in the guest.
+- **Host:** Linux x86_64 with KVM (`/dev/kvm`); the dependency helper targets apt-based hosts.
+- **Guest:** x86_64 Linux.
+- **Guest firmware:** the launcher currently uses QEMU's default legacy BIOS (SeaBIOS); UEFI/OVMF is supported by QEMU/KVM but is not configured by the launcher yet.
+- **Primary tested path:** LMDE.
+- **Additional documented paths:** Arch (`archinstall` serial hook), Fedora Everything pxeboot, Mint/Ubuntu/LMDE live serial shell.
+- **Other x86_64 Linux ISOs:** generally bootable with `--gui-install`; `--cli-install` may require manual `ISO_KERNEL_PATH` / `ISO_INITRD_PATH` / `ISO_APPEND`.
+- **Not yet verified:** openSUSE, other host distros without apt, non-x86 architectures.
+- **Out of scope for now:** libvirt replacement, multi-OS manager, macOS/Windows host support, non-x86 guests.
 
 See **LEARNER.md** for a step-by-step learning guide, and **TESTING.md** for a
 verification checklist.
