@@ -14,12 +14,12 @@ Download from official sources, verify checksums, and keep each ISO inside the
 |---|---|---|
 | **Debian 13 netinst** (or firmware variant) | Baseline; tests the Debian 13 layout | `install.amd/vmlinuz` + `install.amd/initrd.gz` — works with no changes |
 | **Debian 12 netinst** | Tests the older layout | `install.amd64/vmlinuz` + `install.amd64/initrd.gz` — works with no changes |
-| **LMDE** | Debian-derived but a different ISO build | Same Debian installer layout — very likely auto-detected |
-| **Linux Mint 22 (main edition, live ISO)** | Ubuntu/`casper` layout | `casper/vmlinuz` + `casper/initrd` — may work; if not, use `--gui-install` or set `ISO_KERNEL_PATH`/`ISO_INITRD_PATH` |
+| **LMDE** | Debian-derived live ISO | `live/vmlinuz` + `live/initrd.lz` (or `live/initrd.img`) — layout auto-detected; `--cli-install` boots a live serial shell (user `mint`, blank password), not an installer — use `--gui-install` to install |
+| **Linux Mint 22 (main edition, live ISO)** | Ubuntu/`casper` layout | `casper/vmlinuz` + `casper/initrd.lz` (or `casper/initrd`) — layout auto-detected; `--cli-install` boots a live serial shell (user `mint`, blank password), not an installer — use `--gui-install` to install |
 | **Ubuntu 24.04 live** | Same `casper` family as Mint | Same as above |
 | **Arch Linux** | Completely different installer (`archiso`) + automatic serial hook | `arch/boot/x86_64/vmlinuz-linux` + `arch/boot/x86_64/initramfs-linux.img` — layout auto-detected; archiso append auto-set; launcher injects an archiso `script=` hook so plain `archinstall` gets post-install serial GRUB + `serial-getty@ttyS0` with no extra files |
 | **Alpine** (optional) | Tests the override variables themselves | Different paths — deliberately needs manual `ISO_KERNEL_PATH`/`ISO_INITRD_PATH` |
-| **Fedora Everything (netinst)** | Fedora/Anaconda pxeboot layout + serial install path | `images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img` — auto-detected with no changes after patch (manual paths before patch). Use `ISO_APPEND="inst.text console=ttyS0,115200n8"` for serial text install. |
+| **Fedora Everything (netinst)** | Fedora/Anaconda pxeboot layout + serial install path | `images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img` — layout auto-detected; when `ISO_APPEND` is at its default the launcher also sets `ISO_APPEND="inst.text console=ttyS0,115200n8"` automatically (override `ISO_APPEND` in `Scripts/vm.conf` for custom installs) |
 | **Fedora Workstation (Live GUI)** | Common Fedora desktop Live ISO | Not a CLI-install target; boot/install via `--gui-install`. |
 
 **Important:** `--gui-install` should work with **all** of them because it just
