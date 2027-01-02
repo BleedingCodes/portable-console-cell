@@ -12,7 +12,7 @@
 # │   ├── vm.conf                # plain-text configuration
 # │   ├── install-deps.sh        # host dependency check/install
 # │   ├── main-guest.qcow2       # created automatically (40 GB)
-# │   └── .virtiofsd.sock        # temporary; removed on exit
+# │   └── .virtiofsd-main.sock   # temporary; removed on exit
 # ├── profiles/                  # example configs
 # │   ├── default.conf
 # │   ├── terminal-app.conf
@@ -27,8 +27,8 @@
 # └── installer/                # extracted kernel/initrd for --cli-install
 #
 # Typical use:
-#   ./start-vm.sh --iso ./debian-13-netinst.iso --gui-install   # install OS (GUI)
-#   ./start-vm.sh --iso ./debian-13-netinst.iso --cli-install   # install OS (serial)
+#   ./start-vm.sh --iso ./ISO/<Linux-ISO>.iso --gui-install   # install OS (GUI)
+#   ./start-vm.sh --iso ./ISO/<Linux-ISO>.iso --cli-install   # install OS (serial)
 #   ./start-vm.sh                                              # daily, headless
 #   ./start-vm.sh --gui                                        # daily, GTK window
 #   ./start-vm.sh --offline --ephemeral                        # air-gapped throwaway
@@ -101,7 +101,7 @@ Usage: $0 [options]
 
 Options:
   --iso PATH        Attach an installer ISO (first-time OS installation).
-  --gui-install     With --iso: boot the graphical Debian installer (GTK window).
+  --gui-install     With --iso: boot the graphical installer (GTK window).
   --cli-install     With --iso: boot the text installer over serial console.
                     (Extracts the installer kernel/initrd from the ISO automatically.)
   --headless        Daily mode: no GUI, serial console on this terminal (default).
