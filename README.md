@@ -3,7 +3,7 @@
 > Tested and working on Debian/Ubuntu/Fedora/Arch via Debian 13 netinst, LMDE, Linux Mint, Fedora Workstation and Fedora Everything netinst.
 > openSUSE not yet tested.
 
-# *DISCLOSURE: MADE WITH AI, TESTED BY A HUMAN(Me)*
+***DISCLOSURE: MADE WITH AI, TESTED BY A HUMAN(Me)***
 
 This folder builds **one self-contained virtual machine** for trying a program
 in isolation. The example is a terminal program, but the same pattern works for
