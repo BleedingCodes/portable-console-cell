@@ -154,4 +154,4 @@ echo "     then: sudo mkdir -p /mnt/workspace && sudo mount -a"
 echo "  4. Daily: ./Scripts/start-vm.sh         # or: ./Scripts/start-vm.sh --profile <name>"
 echo
 echo "Tip: you can also start from a prepared example:"
-echo "cp profiles/desktop-app.conf Scripts/vm.conf"
+echo "  cp profiles/desktop-app.conf Scripts/vm.conf"
