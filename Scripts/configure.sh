@@ -112,6 +112,7 @@ echo
 echo "--- Isolation defaults (can still be overridden per run) ---"
 if yesno "Default to --offline (no virtual NIC)?" "N"; then DEFAULT_OFFLINE=1; else DEFAULT_OFFLINE=0; fi
 if yesno "Default to --ephemeral (discard guest disk changes)?" "N"; then DEFAULT_EPHEMERAL=1; else DEFAULT_EPHEMERAL=0; fi
+if yesno "Default to --ro-share (read-only shared folder)?" "N"; then DEFAULT_RO_SHARE=1; else DEFAULT_RO_SHARE=0; fi
 
 cat > "$CONFIG_FILE" <<EOF
 # vm.conf -- written by configure.sh on $(date +%Y-%m-%d).
@@ -138,6 +139,7 @@ ISO_APPEND=$(q "$ISO_APPEND")
 DEFAULT_DISPLAY_MODE=$(q "$DEFAULT_DISPLAY_MODE")
 DEFAULT_OFFLINE=${DEFAULT_OFFLINE}
 DEFAULT_EPHEMERAL=${DEFAULT_EPHEMERAL}
+DEFAULT_RO_SHARE=${DEFAULT_RO_SHARE}
 EOF
 
 echo
