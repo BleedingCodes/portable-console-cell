@@ -152,6 +152,7 @@ script read the ISO directly, avoiding `sudo mount -o loop,ro`.
 | `-h`, `--help` | Show help. |
 
 When `--iso` is used, the install mode decides the interface for that run.
+If `--iso` is given without `--gui-install` or `--cli-install`, the launcher defaults to the GUI installer.
 
 ---
 
@@ -385,7 +386,9 @@ install.amd/vmlinuz   + install.amd/initrd.gz       # Debian 13
 install.amd64/vmlinuz + install.amd64/initrd.gz     # Debian 12 and older
 install/vmlinuz       + install/initrd.gz           # Ubuntu / Mint netboot installers
 casper/vmlinuz        + casper/initrd.lz            # Linux Mint / Ubuntu live ISOs
+casper/vmlinuz        + casper/initrd               # Ubuntu / Mint live ISOs (alternate filename)
 live/vmlinuz          + live/initrd.lz              # LMDE / Debian live ISOs
+live/vmlinuz          + live/initrd.img             # Debian live ISOs (.img)
 images/pxeboot/vmlinuz + images/pxeboot/initrd.img  # Fedora Everything/netinst (Anaconda)
 arch/boot/x86_64/vmlinuz-linux + arch/boot/x86_64/initramfs-linux.img           # Arch (archiso live ISO)
 ```
@@ -413,6 +416,7 @@ Inspect with `bsdtar -tf ISO/your.iso | grep -iE 'vmlinuz|initrd|initramfs'`.
   3. From there, you have a working live root shell (useful for manual disk partitioning, `debootstrap`, or rescue tasks), **but you cannot launch the Mint/LMDE installer** without a graphical display.
 * **Fedora Everything (netinst):** uses Anaconda pxeboot (`images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img`). It can be installed via `--cli-install` (serial/text) after the pxeboot layout is auto-detected or manually overridden; use `inst.text console=ttyS0,115200n8` for a clean serial text installer. Fedora Workstation is a Live GUI ISO — use `--gui-install` for that.
 * **Arch Linux (archiso live ISO):** `--cli-install` boots the live Arch environment on the serial console and automatically arms the repo's serial-console post-install hook for `archinstall` (no extra files or mounts). Arch ISOs need `archisobasedir=arch` plus a medium locator (`archisodevice=/dev/sr0`), which the launcher auto-detects. Log in at the `archiso login:` prompt as `root` with an empty password (press Enter), then run `archinstall` normally and choose GRUB as the bootloader plus your user/password. The installed system will have `console=tty0 console=ttyS0,115200`, GRUB serial terminal settings, and `serial-getty@ttyS0.service` enabled automatically. When installation finishes, quit QEMU with **Ctrl+A, X**, then run `./Scripts/start-vm.sh` without `--iso` and log in as the user you created. (`root`/blank is live-ISO only; a manual install without `archinstall` does not get the hook.)
+For a manual Arch install (without `archinstall`), run these inside `arch-chroot /mnt`: add `console=tty0 console=ttyS0,115200` to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`, append `GRUB_TERMINAL_INPUT="console serial"`, `GRUB_TERMINAL_OUTPUT="console serial"`, and `GRUB_SERIAL_COMMAND="serial --unit=0 --speed=115200"` to `/etc/default/grub`, run `grub-mkconfig -o /boot/grub/grub.cfg`, then run `systemctl enable serial-getty@ttyS0.service`.
 ---
 
 ## Installing a desktop application
@@ -480,6 +484,7 @@ DISK_SIZE="40G"
 DEFAULT_DISPLAY_MODE="headless"
 DEFAULT_OFFLINE=0
 DEFAULT_EPHEMERAL=0
+DEFAULT_RO_SHARE=0
 ```
 
 The VirtioFS tag is intentionally fixed at `cell_share` in `Scripts/start-vm.sh`.
