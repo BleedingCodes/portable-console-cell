@@ -1,4 +1,4 @@
-# portable-console-cell — an isolated console VM
+# portable-console-cell — x84_64 Bash QEM/KVM VM Creator
 ***DISCLOSURE: MADE WITH AI, TESTED BY A HUMAN(Me)***
 
 > Tested and working on Debian/Ubuntu/Fedora/Arch via Debian 13 netinst, LMDE, Linux Mint, Fedora Workstation and Fedora Everything netinst.
