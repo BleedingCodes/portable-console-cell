@@ -102,6 +102,8 @@ Key settings:
 | `DEFAULT_DISPLAY_MODE` | `headless` or `gui`. |
 | `DEFAULT_OFFLINE` | `1` means no network by default. |
 | `DEFAULT_EPHEMERAL` | `1` means discard guest disk changes on exit. |
+| `DEFAULT_RO_SHARE` | `1` makes the shared folder read-only by default (same as passing `--ro-share`; default `0` = read-write). |
+| `INSTALLER_CACHE_DIRNAME` | Project-root subfolder used to cache the extracted installer kernel/initrd (default `installer`). |
 | `ISO_KERNEL_PATH` / `ISO_INITRD_PATH` | Override installer paths for unusual ISOs (e.g. Arch `arch/boot/x86_64/vmlinuz-linux` + `arch/boot/x86_64/initramfs-linux.img`; Fedora Everything `images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img`). |
 | `ISO_APPEND` | Kernel parameters. The part after `---` is copied into the installed system. |
 
@@ -120,7 +122,7 @@ All host commands below assume your current directory is the root
 
 ```bash
 sudo apt update
-sudo apt install -y qemu-system-x86 qemu-utils virtiofsd libarchive-tools acl
+sudo apt install -y qemu-system-x86 qemu-utils virtiofsd libarchive-tools
 sudo usermod -aG kvm "$USER"
 ```
 
@@ -196,9 +198,10 @@ If `mount -a` fails, fix it before rebooting.
 
 ### When the fix itself fails: emergency mode
 
-If a wrong fstab line survives a reboot, systemd tries to mount it before
-`local-fs.target`. A missing tag makes `mnt-workspace.mount` fail and drops the
-guest into emergency mode. If you left the root password blank, `sulogin`
+If a wrong fstab line **without `nofail`** survives a reboot, systemd tries to
+mount it before `local-fs.target`. A missing tag makes `mnt-workspace.mount`
+fail and drops the guest into emergency mode. (With `nofail`, the same failure
+is only a warning.) If you left the root password blank, `sulogin`
 reports `Cannot open access to console, the root account is locked`, so the
 normal recovery shell does not open. Pressing Enter only continues the boot and
 repeats the failure.
@@ -292,7 +295,7 @@ they are on the host.
 
 ### `--ro-share`
 
-`virtiofsd --readonly` enforces read-only on the *host* side (guest root cannot remount it writable), that it is opt-in, and that default remains RW.
+`--ro-share` adds `--readonly` to `virtiofsd`, enforcing read-only on the *host* side so even guest root cannot remount the share writable. It is opt-in; the default remains read-write.
 
 ### Combining them
 
@@ -304,7 +307,7 @@ This is the strictest mode for inspecting unfamiliar code.
 
 ### What isolation does **not** do
 
-- It does not prevent the program from writing to the shared folder.
+- Except when `--ro-share` is used, it does not prevent the program from writing to the shared folder.
 - It does not stop outbound traffic when NAT is enabled.
 - It does not replace careful review of repository instruction files.
 - It is not a substitute for backups.
@@ -394,7 +397,7 @@ Common symptoms:
 | Installer repeats after completion | You rebooted with `--iso` still attached |
 | `Another VM (...) is already using ...` | That `VM_LABEL` is already running; shut it down first |
 | `virtio-fs: tag <...> not found` | fstab tag typo; must be `cell_share` with an underscore |
-| `Failed to mount mnt-workspace.mount` / emergency mode | Wrong fstab tag; `nofail` turns this into a warning |
+| `Failed to mount mnt-workspace.mount` / emergency mode | Wrong fstab tag **and no `nofail`** in the fstab line; with `nofail`, the same failure is only a warning |
 | Recovery mode says root account locked | No root password set; use offline edit or GRUB `init=/bin/bash` |
 | `sudo` not working | User not in `sudo` group; use one of the fstab/root repair methods above |
 
@@ -419,7 +422,7 @@ Common symptoms:
 - **Sparse file** — a file that reports a large size but only uses blocks you write.
 - **Passthrough** — the guest sees the host UID/GID for the shared folder.
 - **memfd** — shared memory used by virtiofsd; required for VirtioFS.
-- **NAT** — guest can initiate outbound connections; host cannot be reached from guest.
+- **NAT** — guest can initiate outbound connections; unsolicited inbound connections are not forwarded. The guest can reach host services through the user-mode gateway at `10.0.2.2:<port>`.
 - **Overlay/snapshot** — temporary copy-on-write layer for disk changes.
 - **Device-code login** — you approve a code in a browser on the host instead of entering a password in the guest.
 - **Baseline** — a known-good snapshot you can always return to.
