@@ -90,7 +90,7 @@ portable-console-cell/
 | File | Purpose |
 |---|---|
 | `Scripts/start-vm.sh` | Launches `virtiofsd` + QEMU, handles flags, cleans up on exit. |
-| `Scripts/configure.sh` | Optional wizard. Asks safe questions (name, RAM, CPU, disk, interface, ISO layout, isolation defaults) and writes `Scripts/vm.conf`. Never asks for secrets. The VirtioFS tag is fixed, so it is not asked. |
+| `Scripts/configure.sh` | Optional wizard. Asks safe questions (name, RAM, CPU, disk, interface, ISO layout, isolation defaults — offline, ephemeral, and read-only share) and writes `Scripts/vm.conf`. Never asks for secrets. The VirtioFS tag is fixed, so it is not asked. |
 | `Scripts/vm.conf` | Plain KEY=VALUE config sourced by `Scripts/start-vm.sh`. |
 | `profiles/` | Ready-made configs: `default`, `terminal-app`, `desktop-app`, `throwaway`. |
 | `Scripts/install-deps.sh` | Checks/installs host tools. `--bsdtar-only` installs `libarchive-tools`, which provides `bsdtar` on Debian/LMDE. |
@@ -148,7 +148,7 @@ script read the ISO directly, avoiding `sudo mount -o loop,ro`.
 | `--offline` | Remove the virtual NIC (`-nic none`): full air-gap. |
 | `--ephemeral` | Throwaway session (`-snapshot`): guest disk changes vanish on exit; `workspace/` still persists. |
 | `--profile NAME` | Load `profiles/NAME.conf`, overriding `Scripts/vm.conf` (flags still win). |
-| `--ro-share` | Export `workspace/` read-only via `virtiofsd --readonly`: guest can read `/mnt/workspace` but cannot write. Default is read-write. |
+| `--ro-share` | Export `workspace/` read-only via `virtiofsd --readonly`: guest can read `/mnt/workspace` but cannot write. Default is read-write unless `DEFAULT_RO_SHARE=1` is set in `Scripts/vm.conf` (the `configure.sh` wizard can set that default). |
 | `-h`, `--help` | Show help. |
 
 When `--iso` is used, the install mode decides the interface for that run.
@@ -296,8 +296,7 @@ If you installed via `--cli-install` without a desktop environment, launching wi
 - **Fullscreen & shortcuts:** **Ctrl+Alt+F** toggles QEMU fullscreen; **Ctrl+Alt+M** restores the menubar if a desktop steals `Ctrl+Alt+…`. `-parallel none` removes the unused `parallel0` tab, so the GTK window has one display tab and **Ctrl+Alt+2** does nothing — the QEMU monitor is on Terminal 1 via `Ctrl+A, c`. Debian 13's `tty1`–`tty6` have no kernel scrollback; use `tmux` there or scroll Terminal 1 with your host terminal emulator.
 - **Full key map & 2nd-window test checklist:** see [QEMU GTK cheat sheet](QEMU-GTK-CHEAT-SHEET.md).
 
-Note that `workspace/` stays read-write by default for convenience, and `--ro-share` is the opt-in server-side read-only switch for inspecting untrusted code.
-
+Note that `workspace/` stays read-write by default for convenience, and `--ro-share` is the opt-in server-side read-only switch for inspecting untrusted code (`DEFAULT_RO_SHARE=1` in `Scripts/vm.conf`, or answering yes in `configure.sh`, makes read-only the default).
 ---
 
 ## Part 4 — Isolation switches
