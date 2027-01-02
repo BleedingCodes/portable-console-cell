@@ -20,7 +20,7 @@ a desktop application or a throwaway experiment.
 - **Additional documented paths:** Arch (`archinstall` serial hook), Fedora Everything pxeboot, Mint/Ubuntu/LMDE live serial shell.
 - **Other x86_64 Linux ISOs:** generally bootable with `--gui-install`; `--cli-install` may require manual `ISO_KERNEL_PATH` / `ISO_INITRD_PATH` / `ISO_APPEND`.
 - **Not yet verified:** openSUSE, other host distros without apt, non-x86 architectures.
-- **Out of scope for now:** libvirt replacement, multi-OS manager, macOS/Windows host support, non-x86 guests.
+- **Out of scope for now:** libvirt replacement, multi-OS manager, macOS/Windows host support, other host distros without apt, and non-x86 guests.
 
 See **LEARNER.md** for a step-by-step learning guide, and **TESTING.md** for a
 verification checklist.
