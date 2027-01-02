@@ -102,7 +102,7 @@ Key settings:
 | `DEFAULT_DISPLAY_MODE` | `headless` or `gui`. |
 | `DEFAULT_OFFLINE` | `1` means no network by default. |
 | `DEFAULT_EPHEMERAL` | `1` means discard guest disk changes on exit. |
-| `DEFAULT_RO_SHARE` | `1` makes the shared folder read-only by default (same as passing `--ro-share`; default `0` = read-write). |
+| `DEFAULT_RO_SHARE` | `1` makes the shared folder read-only by default (same as passing `--ro-share`; default `0` = read-write; asked by `configure.sh`). |
 | `INSTALLER_CACHE_DIRNAME` | Project-root subfolder used to cache the extracted installer kernel/initrd (default `installer`). |
 | `ISO_KERNEL_PATH` / `ISO_INITRD_PATH` | Override installer paths for unusual ISOs (e.g. Arch `arch/boot/x86_64/vmlinuz-linux` + `arch/boot/x86_64/initramfs-linux.img`; Fedora Everything `images/pxeboot/vmlinuz` + `images/pxeboot/initrd.img`). |
 | `ISO_APPEND` | Kernel parameters. The part after `---` is copied into the installed system. |
@@ -137,7 +137,8 @@ On Debian/LMDE, `bsdtar` comes from `libarchive-tools`.
 
 ### Step B — choose settings
 
-Either run `./Scripts/configure.sh` and answer the questions, or edit
+Either run `./Scripts/configure.sh` and answer the questions (including the
+offline, ephemeral, and read-only-share isolation defaults), or edit
 `Scripts/vm.conf` directly. For a first VM, the defaults are fine.
 
 ### Step C — install the guest OS
