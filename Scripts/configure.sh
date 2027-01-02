@@ -28,6 +28,7 @@ ISO_APPEND="${ISO_APPEND:-console=ttyS0,115200 text --- console=ttyS0,115200n8}"
 DEFAULT_DISPLAY_MODE="${DEFAULT_DISPLAY_MODE:-headless}"
 DEFAULT_OFFLINE="${DEFAULT_OFFLINE:-0}"
 DEFAULT_EPHEMERAL="${DEFAULT_EPHEMERAL:-0}"
+DEFAULT_RO_SHARE="${DEFAULT_RO_SHARE:-0}"
 
 ask() {
     local prompt="$1" default="${2:-}" answer=""
@@ -143,12 +144,12 @@ echo
 echo "Wrote $CONFIG_FILE"
 echo
 echo "Next steps:"
-echo "  1. ./install-deps.sh            # host tools (bsdtar avoids sudo ISO mount)"
-echo "  2. ./start-vm.sh --iso ./<iso>.iso --cli-install   # OR --gui-install"
+echo "  1. ./Scripts/install-deps.sh            # host tools (bsdtar avoids sudo ISO mount)"
+echo "  2. ./Scripts/start-vm.sh --iso ./ISO/<iso>.iso --cli-install   # OR --gui-install"
 echo "  3. In the guest: enable serial console, then in /etc/fstab write exactly:"
 echo "       cell_share /mnt/workspace virtiofs defaults,nofail 0 0"
 echo "     then: sudo mkdir -p /mnt/workspace && sudo mount -a"
-echo "  4. Daily: ./start-vm.sh         # or: ./start-vm.sh --profile <name>"
+echo "  4. Daily: ./Scripts/start-vm.sh         # or: ./Scripts/start-vm.sh --profile <name>"
 echo
 echo "Tip: you can also start from a prepared example:"
-echo "  cp ../profiles/desktop-app.conf vm.conf"
+echo "cp profiles/desktop-app.conf Scripts/vm.conf"
