@@ -1,11 +1,14 @@
 # portable-console-cell — an isolated console VM
+
 > Tested and working on Debian/Ubuntu/Fedora/Arch via Debian 13 netinst, LMDE, Linux Mint, Fedora Workstation and Fedora Everything netinst.
 > openSUSE not yet tested.
+
 # *DISCLOSURE: MADE WITH AI*
 
 This folder builds **one self-contained virtual machine** for trying a program
 in isolation. The example is a terminal program, but the same pattern works for
 a desktop application or a throwaway experiment.
+
 ## Supported scope (current)
 
 - **Host:** Linux x86_64 with KVM (`/dev/kvm`); the dependency helper targets apt-based hosts.
